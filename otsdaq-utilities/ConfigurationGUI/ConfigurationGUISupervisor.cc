@@ -8,7 +8,6 @@
 #include "otsdaq/TablePlugins/IterateTable.h"
 #include "otsdaq/XmlUtilities/HttpXmlDocument.h"
 
-
 #include "otsdaq/GatewaySupervisor/GatewaySupervisor.h"  //for saveModifiedVersionXML()
 #ifndef OTS_LITE
 #include "otsdaq/TablePlugins/ARTDAQTableBase/ARTDAQTableBase.h"  //for artdaq extraction
@@ -24,9 +23,9 @@
 #include <thread>
 #include <utility>
 
+#include <algorithm>
 #include <memory>
 #include <optional>
-#include <algorithm>
 
 using namespace ots;
 
