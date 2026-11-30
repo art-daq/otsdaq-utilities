@@ -11,6 +11,7 @@
 #include <stdio.h>     //for file rename
 #include <sys/stat.h>  //for mkdir
 #include <unistd.h>    //for truncate
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>  //for std::filesytem
@@ -4325,7 +4326,7 @@ void MacroMakerSupervisor::runFEMacro(HttpXmlDocument&   xmldoc,
 			        macroName.c_str(),
 			        StringMacros::getTimestampString().c_str());
 			fprintf(fp,
-			        "### \t Target front-ends (count=%lu): %s\n",
+			        "### \t Target front-ends (count=%zu): %s\n",
 			        feUIDs.size(),
 			        StringMacros::setToString(feUIDs).c_str());
 			fprintf(fp, "### \t\t Inputs: %s\n", inputArgs.c_str());
