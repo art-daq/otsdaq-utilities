@@ -200,16 +200,18 @@ try
 		catch(const std::runtime_error&)
 		{
 			// no reply: during Startup the Gateway rebinds its UDP listener; keep waiting
-			__COUT_INFO__ << "No status reply from the Gateway yet; still waiting..." << __E__;
+			__COUT_INFO__ << "No status reply from the Gateway yet; still waiting..."
+			              << __E__;
 			std::string fileAddress = gatewayAddressFromFile();
-			if(command == "Startup" && !fileAddress.empty() && fileAddress != currentAddress)
+			if(command == "Startup" && !fileAddress.empty() &&
+			   fileAddress != currentAddress)
 			{
 				std::istringstream addr(fileAddress);
 				std::string        newIp;
 				int                newPort = 0;
 				addr >> newIp >> newPort;
-				__COUT_INFO__ << "The Gateway UDP remote control moved from " << currentAddress
-				              << " to " << fileAddress
+				__COUT_INFO__ << "The Gateway UDP remote control moved from "
+				              << currentAddress << " to " << fileAddress
 				              << " (GatewayUDPRemoteControl.dat); following it." << __E__;
 				movedGw.reset(new ots_drive_udp_interface(newIp.c_str(), newPort));
 				statusGw       = movedGw.get();
@@ -236,8 +238,7 @@ try
 		                 std::chrono::seconds(unchangedGraceSeconds))
 		{
 			__COUT_ERR__ << "The Gateway status has not changed " << unchangedGraceSeconds
-			             << " s after '" << command
-			             << "' (still '" << now.status
+			             << " s after '" << command << "' (still '" << now.status
 			             << "'): the command was probably rejected (wrong state, unknown "
 			                "FSM or alias). See the Gateway log."
 			             << __E__;
