@@ -11,6 +11,7 @@
 #include <stdio.h>     //for file rename
 #include <sys/stat.h>  //for mkdir
 #include <unistd.h>    //for truncate
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>  //for std::filesytem
@@ -18,7 +19,6 @@
 #include <future>  //to track active worker completions
 #include <thread>  //for std::thread
 #include "otsdaq/TableCore/TableGroupKey.h"
-#include <algorithm>
 
 #define MACROS_DB_PATH std::string(__ENV__("SERVICE_DATA_PATH")) + "/MacroData/"
 #define MACROS_HIST_PATH std::string(__ENV__("SERVICE_DATA_PATH")) + "/MacroHistory/"
@@ -3241,7 +3241,8 @@ void MacroMakerSupervisor::exportFEMacro(HttpXmlDocument&   xmldoc,
 		{
 			__SS__ << "Could not find the code insert position in the source file '"
 			       << sourceFile << ".' The FE plugin class constructor must be '"
-			       << pluginName << "::" << pluginName << "' - is this the case?" << __E__;
+			       << pluginName << "::" << pluginName << "' - is this the case?"
+			       << __E__;
 			__SS_THROW__;
 		}
 		__SUP_COUTV__(insertPos);
@@ -3457,23 +3458,28 @@ void MacroMakerSupervisor::createCode(std::ostream&                   out,
 
 	out << "\n"
 	    << tabOffset << "\t"
-	    << "[[maybe_unused]] char *address \t= new char[universalAddressSize_]{0};	//create address "
+	    << "[[maybe_unused]] char *address \t= new char[universalAddressSize_]{0};	"
+	       "//create address "
 	       "buffer of interface size and init to all 0";
 	out << "\n"
 	    << tabOffset << "\t"
-	    << "[[maybe_unused]] char *data \t\t= new char[universalDataSize_]{0};		//create data buffer "
+	    << "[[maybe_unused]] char *data \t\t= new char[universalDataSize_]{0};		"
+	       "//create data buffer "
 	       "of interface size and init to all 0";
 
 	out << "\n"
 	    << tabOffset << "\t"
-	    << "[[maybe_unused]] uint64_t macroAddress;		//create macro address buffer (size 8 bytes)";
+	    << "[[maybe_unused]] uint64_t macroAddress;		//create macro address buffer "
+	       "(size 8 bytes)";
 	out << "\n"
 	    << tabOffset << "\t"
-	    << "[[maybe_unused]] uint64_t macroData;			//create macro address buffer (size 8 bytes)";
+	    << "[[maybe_unused]] uint64_t macroData;			//create macro address "
+	       "buffer (size 8 bytes)";
 
 	out << "\n"
 	    << tabOffset << "\t"
-	    << "[[maybe_unused]] std::map<std::string /*arg name*/,uint64_t /*arg val*/> macroArgs; //create "
+	    << "[[maybe_unused]] std::map<std::string /*arg name*/,uint64_t /*arg val*/> "
+	       "macroArgs; //create "
 	       "map from arg name to 64-bit number";
 
 	// loop through each macro command
