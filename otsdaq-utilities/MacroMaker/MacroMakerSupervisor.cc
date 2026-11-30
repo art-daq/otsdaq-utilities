@@ -11,6 +11,7 @@
 #include <stdio.h>     //for file rename
 #include <sys/stat.h>  //for mkdir
 #include <unistd.h>    //for truncate
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>  //for std::filesytem
@@ -18,7 +19,6 @@
 #include <future>  //to track active worker completions
 #include <thread>  //for std::thread
 #include "otsdaq/TableCore/TableGroupKey.h"
-#include <algorithm>
 
 #define MACROS_DB_PATH std::string(__ENV__("SERVICE_DATA_PATH")) + "/MacroData/"
 #define MACROS_HIST_PATH std::string(__ENV__("SERVICE_DATA_PATH")) + "/MacroHistory/"
