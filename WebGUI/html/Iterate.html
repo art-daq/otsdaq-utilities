@@ -1,5 +1,7 @@
 <!DOCTYPE HTML>
 <html lang="en">
+<script src="/WebPath/UserWebPath/WebGUI_tracker/js/TrackerRateMask.js?v=20261110-pulser-auto"></script>
+<script src="/WebPath/html/TrackerPulserScan.js?v=20261110-stale-error3"></script>
 <script type="text/javaScript">
 /////////////////////////////////////////////////////////////////////////////////////////
 	/////////////////////////////////////////////////////////////////////////////////////////
@@ -37,6 +39,7 @@
 		//popUpTargetSubsystemOnChange(targetSubsystem)
 		//popUpRenderMacroNameControl(paramIndex,targetSubsystem)
 		//popUpMacroNameOnChange(paramIndex)
+		//popUpIncludedSubsystemsOnChange(paramIndex) / popUpIncludedSubsystemsModeOnChange(paramIndex)
 		//macroArgsParse(str) / macroArgsSerialize(args) / macroArgsSummary(str)
 		//macroArgsFromLoopTree(linkNode)
 		//getPlanOutputFilesHtml(req)
@@ -737,6 +740,8 @@
 		var _tableGroups = []; //array of objects:{name,key,groupComment}, only configuration groups
 		var _commands = [];
 		var _remoteSubsystems = [];
+		var _trackerPulserPlayPending = false;
+		var _trackerPulserPlayGeneration = 0;
 		//cache of live FE/macro info per remote subsystem, from getRemoteSubsystemFEMacroInfo:
 		//	{ fes: {uid: {type, supervisor, macros: {name: {inputs:[], outputs:[]}}}}, publicMacros: {name: {inputs:[], outputs:[]}} }
 		var _remoteFEMacroInfo = {};
@@ -761,6 +766,7 @@
 		_COMMAND_TYPES.PAUSE 					= "PAUSE";
 		_COMMAND_TYPES.RESUME 					= "RESUME";
 		_COMMAND_TYPES.HALT 					= "HALT";
+		_COMMAND_TYPES.SETUP_INCLUDED_SUBSYSTEMS = "SETUP_INCLUDED_SUBSYSTEMS";
 
 		var _COMMAND_PARAM_FIELDS = {}; //for now, keys are same as value, but value is (intended to be) display name
 		_COMMAND_PARAM_FIELDS.NameOfStateMachine 				= "NameOfStateMachine";
@@ -776,6 +782,8 @@
 		_COMMAND_PARAM_FIELDS.EnableSavingOutputsToFile			= "EnableSavingOutputsToFile";
 		_COMMAND_PARAM_FIELDS.SkipIfAlreadyConfigured			= "SkipIfAlreadyConfigured"; //Configure commands: leave an already-Configured FSM as-is
 		_COMMAND_PARAM_FIELDS.WriteToECL						= "WriteToECL"; //Run commands: post a run summary to the ECL
+		_COMMAND_PARAM_FIELDS.IncludedSubsystemsMode			= "Mode"; //SETUP_INCLUDED_SUBSYSTEMS: Set | Add | Remove
+		_COMMAND_PARAM_FIELDS.IncludedSubsystems				= "Subsystems"; //SETUP_INCLUDED_SUBSYSTEMS: comma-separated subsystem names (checkbox editor)
 
 		var _COMMAND_PARAMS = {}; //NOTE!!! Fields must be in same order as the tables (in the future could ask server for this order, or not)
 		_COMMAND_PARAMS[_COMMAND_TYPES.BEGIN_LABEL] 			= ["Label"];
@@ -796,6 +804,7 @@
 		_COMMAND_PARAMS[_COMMAND_TYPES.PAUSE] 	= [];
 		_COMMAND_PARAMS[_COMMAND_TYPES.RESUME] 	= [];
 		_COMMAND_PARAMS[_COMMAND_TYPES.HALT] 	= [];
+		_COMMAND_PARAMS[_COMMAND_TYPES.SETUP_INCLUDED_SUBSYSTEMS] = [_COMMAND_PARAM_FIELDS.IncludedSubsystemsMode, _COMMAND_PARAM_FIELDS.IncludedSubsystems];
 
 		//command types the Iterator backend can dispatch to a remote subsystem
 		//	(ACTIVATE_*, MODIFY_ACTIVE_GROUP and RUN act on the local config manager
@@ -866,6 +875,34 @@
 				"- <b>Bottom Pane</b>\n" +
 				"<INDENT> The 'Bottom Pane' is for viewing and modifying the selected Iteration Plan. " +
 				"</INDENT>" +
+				"</INDENT>\n\n" +
+
+				"<b>Iterator Features</b>" +
+				"<INDENT> " +
+				"- <b>If a command fails</b>, the plan pauses (red status) rather than being lost. " +
+				"Fix the cause and press Play to retry the same command, or press Stop to give up.\n\n" +
+
+				"- <b>Remote subsystems.</b> Configure, Start/Stop/Pause/Resume/Halt and FE Macro commands can " +
+				"target a remote subsystem (the 'TargetSubsystem' box when editing the command). " +
+				"'Self' means this Gateway.\n\n" +
+
+				"- <b>Loops step FE Macro arguments.</b> Each macro input argument can be bound to an enclosing " +
+				"BEGIN_LABEL/REPEAT_LABEL loop, so its value steps once per pass (start + step x pass). " +
+				"Nest two loops to scan a grid of values.\n\n" +
+
+				"- <b>Output files.</b> When a macro saves its outputs to a file, the completion popup lists " +
+				"every file with a link that opens it in the Code Editor, labelled with the loop pass and the " +
+				"argument values used.\n\n" +
+
+				"- <b>SETUP_INCLUDED_SUBSYSTEMS</b> chooses which remote subsystems follow the top-level " +
+				"FSM commands, exactly like the 'Included' checkboxes in Subsystem Launch. " +
+				"Mode 'Set' uses only the checked subsystems; 'Add' includes the checked ones and leaves the rest alone; " +
+				"'Remove' excludes the checked ones and leaves the rest alone.\n\n" +
+
+				"- <b>Plan log.</b> Every run writes a timestamped record of what happened to " +
+				"$OTSDAQ_LOG_DIR/IteratorPlanLog.&lt;start time&gt;.txt: each command's start and end with its " +
+				"parameters (for macros, the argument values actually sent on that pass), how long it took, " +
+				"the loop position in plain words, the target subsystem, and any pause, stop, error or finish." +
 				"</INDENT>"	;
 			Debug.log("Iterate init ");
 			DesktopContent.tooltip("Iterate Introduction",
@@ -1004,6 +1041,7 @@
 			str += "+";
 			str += "</a>";
 			str += "</div>";
+
 
 			str += "<div id='recordDeleteDiv' class='treeNode-deleteIcon' ";
 			if(_planUIDs.length == 0) str += "style='display:none' ";
@@ -1636,6 +1674,7 @@
 				//::::::::::::::::::::::::::::::::::::
 				function localCreateSaveButton()
 				{
+                    if(TrackerPulserScan.isScan(_targetPlan,_commands)) return '<p>Play uses the current tracker configuration automatically. No save is needed.</p>';
 					str = "";
 					str += "<input type='button'" +
 							" onmouseup='" +
@@ -2666,20 +2705,41 @@
 					/////////////////////
 					function(savedTables, savedGroups, savedAliases)
 					{
-				if(!savedTables.length)
+				if(!savedTables.length || !savedGroups || !savedGroups.length)
 				{
-					Debug.log(failureMsg,
-							Debug.HIGH_PRIORITY);
+					_planIsModified = true;
+					Debug.log(failureMsg + (savedTables.length ?
+						" Tables were saved, but the Iterator group was not saved. The draft is retained." : ""),
+						Debug.HIGH_PRIORITY);
 					return;
 				}
 
-				Debug.log(successMsg, Debug.INFO_PRIORITY);
-
-				_modifiedTables = undefined; //clear after save
-
-				_planIsModified = false;
-
-				getIterationPlans(updateIterationPlanContent); //updates plans display
+				// Group activation is asynchronous in ConfigurationAPI. Do not
+				// clear the draft or read an older IterateTable until it finishes.
+				var attempts = 0;
+				function verifySavedIterationGroup() {
+					ConfigurationAPI.getActiveGroups(function(groups) {
+						var active = groups && groups.Iterate;
+						var ready = active && savedGroups.some(function(group) {
+							return group.groupName == active.groupName &&
+								String(group.groupKey) == String(active.groupKey);
+						});
+						if(!ready) {
+							if(++attempts < 20) {
+								window.setTimeout(verifySavedIterationGroup, 100);
+								return;
+							}
+							_planIsModified = true;
+							Debug.log(failureMsg + " The group was saved but is not active. The draft is retained.", Debug.HIGH_PRIORITY);
+							return;
+						}
+						Debug.log(successMsg, Debug.INFO_PRIORITY);
+						_modifiedTables = undefined;
+						_planIsModified = false;
+						getIterationPlans(updateIterationPlanContent);
+					});
+				}
+				verifySavedIterationGroup();
 
 					}); //end saveModifiedTables handler
 
@@ -3200,6 +3260,77 @@
 
 
 							str += "</select>";
+						}
+						else if(_COMMAND_PARAMS[commandKey][i] == //Set | Add | Remove
+								_COMMAND_PARAM_FIELDS.IncludedSubsystemsMode)
+						{
+							var modeChoices = ["Set","Add","Remove"];
+							var modeHelp = {
+									"Set":"Only the checked subsystems follow top-level FSM commands; all others are excluded.",
+									"Add":"The checked subsystems are included; others are left as they are.",
+									"Remove":"The checked subsystems are excluded; others are left as they are."};
+							if(modeChoices.indexOf(initValue) < 0) initValue = "Set";
+							str += DesktopContent.htmlOpen("select",
+									{
+											"id":("popUp-param-" + i),
+											"class":"popUp-param",
+											"onchange":"_popUpParamsModified = true; popUpIncludedSubsystemsModeOnChange(" + i + ");"
+									});
+							for(var j=0;j<modeChoices.length;++j)
+								str += DesktopContent.htmlOpen("option" +
+										(modeChoices[j] == initValue ? " selected" : ""),
+										{"value":modeChoices[j]},
+										modeChoices[j] /*innerHTML*/, true /*closeTag*/);
+							str += "</select>";
+							str += DesktopContent.htmlOpen("div",
+									{
+											"id":"popUp-includedSubsystemsModeHint-" + i,
+											"style":"font-size:11px; color:#555; max-width:300px;"
+									}, modeHelp[initValue], true /*closeTag*/);
+							hDelta += 28;
+						}
+						else if(_COMMAND_PARAMS[commandKey][i] == //checkbox list of remote subsystems
+								_COMMAND_PARAM_FIELDS.IncludedSubsystems)
+						{
+							//hidden input holds the comma-separated value read by the submit/clone
+							//	handlers; checkboxes below rewrite it on every click (like the
+							//	Included column of the Subsystem Launch page)
+							str += DesktopContent.htmlOpen("input",
+									{
+											"id":("popUp-param-" + i),
+											"type":"hidden",
+											"value":initValue
+									}, 0 /*innerHTML*/, true /*closeTag*/);
+							var checkedNames = {};
+							var initNames = (initValue || "").split(',');
+							for(var j=0;j<initNames.length;++j)
+								if(initNames[j] != "") checkedNames[initNames[j]] = true;
+							if(_remoteSubsystems.length == 0)
+								str += "<span style='font-size:11px; color:#555;'>No remote subsystems reported by this Gateway.</span>";
+							for(var j=0;j<_remoteSubsystems.length;++j)
+							{
+								var subsystemName = _remoteSubsystems[j].name;
+								str += "<label style='display:block; white-space:nowrap;'>" +
+										DesktopContent.htmlOpen("input",
+										{
+												"type":"checkbox",
+												"checked":(checkedNames[subsystemName] ? 1 : 0),
+												"class":"popUp-includedSubsystemCheckbox-" + i,
+												"value":subsystemName,
+												"onchange":"_popUpParamsModified = true; popUpIncludedSubsystemsOnChange(" + i + ");"
+										}, 0 /*innerHTML*/, true /*closeTag*/) +
+										" " + subsystemName + "</label>";
+								delete checkedNames[subsystemName];
+							}
+							//a saved name that this Gateway no longer reports stays in the value
+							//	(it is rejected at run time with a clear message), shown here so the
+							//	user can see why
+							for(var staleName in checkedNames)
+								str += "<label style='display:block; white-space:nowrap; color:#a00;'>" +
+										"<input type='checkbox' checked class='popUp-includedSubsystemCheckbox-" + i +
+										"' value='" + staleName + "' onchange='_popUpParamsModified = true; popUpIncludedSubsystemsOnChange(" + i + ");'> " +
+										staleName + " (unknown subsystem)</label>";
+							hDelta += 20 * Math.max(1, _remoteSubsystems.length + Object.keys(checkedNames).length);
 						}
 						else if(_COMMAND_PARAMS[commandKey][i] == // macro input arguments
 								_COMMAND_PARAM_FIELDS.MacroArgs)
@@ -5461,6 +5592,31 @@
 		//	push to _commands object
 		//defaultCommandParamValue ~~
 		//	value assumed for a parameter absent from an older plan/table version
+		//=====================================================================================
+		//popUpIncludedSubsystemsOnChange ~~
+		//	rewrite the hidden comma-separated value from the checked boxes
+		function popUpIncludedSubsystemsOnChange(paramIndex)
+		{
+			var boxes = document.getElementsByClassName("popUp-includedSubsystemCheckbox-" + paramIndex);
+			var names = [];
+			for(var i=0;i<boxes.length;++i)
+				if(boxes[i].checked) names.push(boxes[i].value);
+			document.getElementById("popUp-param-" + paramIndex).value = names.join(',');
+		} //end popUpIncludedSubsystemsOnChange()
+
+		//=====================================================================================
+		//popUpIncludedSubsystemsModeOnChange ~~
+		function popUpIncludedSubsystemsModeOnChange(paramIndex)
+		{
+			var mode = document.getElementById("popUp-param-" + paramIndex).value;
+			var hint = document.getElementById("popUp-includedSubsystemsModeHint-" + paramIndex);
+			if(!hint) return;
+			hint.innerHTML =
+					mode == "Add" ? "The checked subsystems are included; others are left as they are." :
+					mode == "Remove" ? "The checked subsystems are excluded; others are left as they are." :
+					"Only the checked subsystems follow top-level FSM commands; all others are excluded.";
+		} //end popUpIncludedSubsystemsModeOnChange()
+
 		function defaultCommandParamValue(paramName)
 		{
 			if(paramName == _COMMAND_PARAM_FIELDS.SkipIfAlreadyConfigured ||
@@ -5469,6 +5625,8 @@
 					paramName == _COMMAND_PARAM_FIELDS.WaitForAllFrontEndsRunningThread ||
 					paramName == _COMMAND_PARAM_FIELDS.WriteToECL)
 				return 0; //booleans default to No
+			if(paramName == _COMMAND_PARAM_FIELDS.IncludedSubsystemsMode)
+				return "Set";
 			return ""; //free text / links default to empty
 		} //end defaultCommandParamValue()
 
@@ -5591,6 +5749,15 @@
 				pkeys = Object.keys(commands[i].param);
 				for(var j=0;j<pkeys.length;++j)
 				{
+					// Older Run table schemas have no WriteToECL column. False is
+					// also the table/runtime default, so do not require that optional
+					// column merely to save a plan with ECL posting disabled.
+					if(commands[i].type == _COMMAND_TYPES.RUN &&
+						pkeys[j] == _COMMAND_PARAM_FIELDS.WriteToECL) {
+						var eclValue = String(commands[i].param[pkeys[j]]).trim().toLowerCase();
+						if(eclValue == "0" || eclValue == "false" || eclValue == "no" || eclValue == "off")
+							continue;
+					}
 					if(pkeys[j] ==_COMMAND_PARAM_FIELDS.Targets) //targets
 					{
 						//handle target field differently
@@ -5645,19 +5812,21 @@
 					"&planName=" + plan, //end get data
 					"commands=" + cmdStr +
 					"&modifiedTables=" + modifiedTablesListStr, //end post data
-					function(req)
+					function(req, ignoreParam, errStr)
 					{
 
 				Debug.log("savePlanCommandSequence handler");
 
-				_modifiedTables = [];
-				var err = DesktopContent.getXMLValue(req,"Error");
+				var err = errStr || (!req ? "No response while saving Iteration Plan." :
+					DesktopContent.getXMLValue(req,"Error"));
 				if(err)
 				{
 					Debug.log(err,Debug.HIGH_PRIORITY);
-					responseHandler();
+					// Retain the draft's temporary table references and do not run
+					// the success continuation (which persists the new plan/group).
 					return;
 				}
+				_modifiedTables = [];
 
 				//console.log(req);
 
@@ -5726,8 +5895,47 @@
 
 		//=====================================================================================
 		//enterPlanEditMode ~~
+		async function showTrackerPulserTemplate() {
+			if(_planIsModified && !TrackerPulserScan.isScan(_targetPlan,_commands)) { Debug.err("Save or discard the other plan’s edits before opening the pulser scan."); return; }
+			var box = document.getElementById('trackerPulserTemplate');
+			if(box) { box.remove(); return; }
+			box = document.createElement('div'); box.id = 'trackerPulserTemplate';
+			box.style.cssText = 'position:fixed;top:70px;left:20px;z-index:1000;background:#efeaea;color:#222;padding:18px;border:2px solid #806060;max-width:650px;max-height:calc(100vh - 120px);overflow:auto';
+			box.innerHTML = "<b>External pulser scan: eight separate runs</b>" +
+				"<p>All DTCs in the configured tracker context and all enabled ROCs participate. " +
+				"The FSM, pulse timing and run duration come from the tracker configuration.</p>" +
+				"<pre id='pulserResolved' style='white-space:pre-wrap'>Reading configured tracker settings...</pre>" +
+				"<p>Play reads the current tracker configuration and takes eight runs. No draft or manual save is needed.</p>" +
+				"<button id='pulserPlay' type='button' disabled onclick='startTargetIterationPlan(true)'>Play</button> " +
+				"<button type='button' onclick=\"document.getElementById('trackerPulserTemplate').remove()\">Close</button>" +
+                "<details><summary>Configured DTCs and ROC links</summary><pre id='pulserTargetDetails' style='white-space:pre-wrap'></pre></details>";
+			document.body.appendChild(box);
+			try {
+				var previewDeps = await TrackerPulserScan.browserDependencies();
+                var resolved = await TrackerPulserScan.resolve(previewDeps);
+                var preview = await TrackerPulserScan.inspectExecution(previewDeps,TrackerPulserScan.build(resolved));
+				if(document.getElementById('trackerPulserTemplate') !== box) return;
+				var rocCount = resolved.targets.reduce(function(n,t) { return n + t.rocs.length; },0);
+				document.getElementById('pulserResolved').textContent =
+					'Configuration: ' + resolved.configuration.name + '(' + resolved.configuration.key + ')' +
+					'\nContext: ' + resolved.context.name + '(' + resolved.context.key + ')' +
+					'\nFSM: ' + resolved.fsm + '\nDTCs: ' + resolved.targets.length + '; enabled ROCs: ' + rocCount +
+					'\nSeconds per run: ' + resolved.durationSeconds + '\nDelay: ' + resolved.delay + '; width: ' + resolved.width +
+					'\nGlobal parameter table: v' + resolved.globalVersion +
+                    '\nIterator plan: '+(preview.reused ? 'reuse existing versions ('+preview.group.name+'('+preview.group.key+'))' : 'update needed at Play: '+preview.reason);
+                document.getElementById('pulserTargetDetails').textContent =
+					'\n\n' + resolved.targets.map(function(t) { return t.uid + ': ROCs ' + t.rocs.map(function(r) { return r.link; }).join(', '); }).join('\n') +
+					(resolved.excluded.length ? '\n\nExcluded:\n' + resolved.excluded.map(function(t) { return t.uid + ': ' + t.reason; }).join('\n') : '');
+				document.getElementById('pulserPlay').disabled = false;
+			} catch(e) {
+				if(document.getElementById('trackerPulserTemplate') === box)
+					document.getElementById('pulserResolved').textContent = e.message || String(e);
+			}
+		}
+
 		function enterPlanEditMode()
 		{
+            if(TrackerPulserScan.isScan(_targetPlan,_commands)) { showTrackerPulserTemplate(); return; }
 			if(!_targetPlan) return;
 			_planIsModified = true;
 			drawIterationPlan();
@@ -5736,8 +5944,57 @@
 
 		//=====================================================================================
 		//startTargetIterationPlan ~~
-		function startTargetIterationPlan()
+		async function startTargetIterationPlan(trackerPulser)
 		{
+            if(_trackerPulserPlayPending) return;
+            if(trackerPulser === true || TrackerPulserScan.isScan(_targetPlan,_commands)) {
+                if(_planIsModified && !TrackerPulserScan.isScan(_targetPlan,_commands)) {
+                    Debug.err("Save or discard the other plan’s edits before playing the pulser scan."); return;
+                }
+                _trackerPulserPlayPending = true;
+                var generation = ++_trackerPulserPlayGeneration;
+                var previousPlan = _targetPlan, previousCommands = JSON.stringify(_commands);
+                var previousModified = _planIsModified;
+                var menu = document.getElementById('trackerPulserTemplate');
+                var button = document.getElementById('pulserPlay');
+                if(button) button.disabled = true;
+                try {
+                    var deps = await TrackerPulserScan.browserDependencies();
+                    var playback = await deps.playback();
+                    if(playback.status === 'Paused' && playback.plan === _targetPlan && trackerPulser !== true) {
+                        // Resume retains the current pass and original execution snapshot.
+                    } else {
+                        if(playback.status !== 'Inactive') throw Error('Halt the existing Iterator plan before starting a new pulser scan.');
+                        var resolved = await TrackerPulserScan.resolve(deps);
+                        if(_targetPlan !== previousPlan || _planIsModified !== previousModified || JSON.stringify(_commands) !== previousCommands)
+                            throw Error('Plan changed while reading tracker configuration; retry Play.');
+                        if(generation !== _trackerPulserPlayGeneration) throw Error('Pulser Play cancelled.');
+                        if(menu && document.getElementById('trackerPulserTemplate') !== menu) { _trackerPulserPlayPending = false; return; }
+                        var execution = TrackerPulserScan.build(resolved);
+                        var preparation = await TrackerPulserScan.persistExecution(deps,execution);
+                        // Configuration changes while storing the snapshot must never start stale targets.
+                        var current = await TrackerPulserScan.resolve(deps);
+                        if(JSON.stringify(current) !== JSON.stringify(resolved)) throw Error('Tracker configuration changed while preparing the scan; retry Play.');
+                        if(_targetPlan !== previousPlan || _planIsModified !== previousModified || JSON.stringify(_commands) !== previousCommands)
+                            throw Error('Plan changed while preparing the scan; retry Play.');
+                        if(generation !== _trackerPulserPlayGeneration) throw Error('Pulser Play cancelled.');
+                        if(menu && document.getElementById('trackerPulserTemplate') !== menu) { _trackerPulserPlayPending = false; return; }
+                        _targetPlan = 'TrackerExternalPulserScan';
+                        _commands = execution.commands; _modifiedTables = undefined; _planIsModified = false;
+                        if(_planUIDs.indexOf(_targetPlan) < 0) _planUIDs.push(_targetPlan);
+                        if(menu) menu.remove();
+                        drawIterationPlan();
+                        Debug.log((preparation.reused ? 'Reusing stored Iterator plan (no table saves). ' : 'Updated Iterator execution plan. ')+ 'Pulser scan: '+resolved.configuration.name+'('+resolved.configuration.key+'); FSM '+resolved.fsm+
+                            '; '+resolved.targets.length+' DTCs; '+resolved.targets.reduce(function(n,t){return n+t.rocs.length;},0)+
+                            ' enabled ROCs; '+resolved.durationSeconds+' s per run; global parameters v'+resolved.globalVersion+'.',Debug.INFO_PRIORITY);
+                    }
+                } catch(e) {
+                    _trackerPulserPlayPending = false;
+                    if(button) button.disabled = false;
+                    Debug.err(String(e.message || e)); return;
+                }
+            } else if(_planIsModified) { Debug.err("Save the draft before Play."); return; }
+
 			Debug.log("startTargetIterationPlan " + _targetPlan);
 
 			//for user experience, turn green immediately
@@ -5750,14 +6007,15 @@
 					"&StateMachine=iteratePlay" +
 					"&fsmWindowName=" + encodeURIComponent(_targetPlan), //end get data
 					"", //end post data
-					function(req) //start handler
+					function(req, unused, transportError) //start handler
 					{
+				_trackerPulserPlayPending = false;
 				Debug.log("startTargetIterationPlan handler ");
 
 				//resume updating
 				_updateTimer = window.setTimeout(updateIterateStatus,_UPDATE_TIMER_PERIOD);
 
-				var error_message		= DesktopContent.getXMLValue(req,"error_message");
+				var error_message		= transportError || (!req ? "No response to Play; inspect Iterator status before retrying." : DesktopContent.getXMLValue(req,"error_message"));
 				if(!error_message || error_message == "")
 					error_message		= DesktopContent.getXMLValue(req,"state_transition_attempted_err");
 
@@ -5773,7 +6031,7 @@
 
 					}, //end handler
 					0, //handler param
-					0,0,false, //progressHandler, callHandlerOnErr, doNotShowLoadingOverlay
+					0,true,false, //progressHandler, callHandlerOnErr, doNotShowLoadingOverlay
 					true /*targetGatewaySupervisor*/);
 		} //end startTargetIterationPlan
 
@@ -5826,6 +6084,7 @@
 		//haltTargetIterationPlan ~~
 		function haltTargetIterationPlan()
 		{
+            ++_trackerPulserPlayGeneration;
 			Debug.log("haltTargetIterationPlan " + _targetPlan);
 
 			_need_plan_complete = false; //prevent "complete" message, which might be confusing (depend on the error message
