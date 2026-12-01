@@ -6,6 +6,7 @@
 #include <thread>  //for std::thread
 
 #include <functional>
+#include <regex>
 #include "otsdaq/SlowControlsCore/MakeSlowControls.h"
 #include "otsdaq/SlowControlsCore/SlowControlsVInterface.h"
 
@@ -157,9 +158,7 @@ void SlowControlsDashboardSupervisor::init(void)
 
 //==============================================================================
 void SlowControlsDashboardSupervisor::handleNewAlarms()
-{
-	__COUT__ << "DEBUG handleNewAlarms" << __E__;
-}  //end handleNewAlarms()
+{ __COUT__ << "DEBUG handleNewAlarms" << __E__; }  //end handleNewAlarms()
 
 //==============================================================================
 /// Manage channel subscriptions to Interface
@@ -979,7 +978,7 @@ void SlowControlsDashboardSupervisor::AcknowledgeKafkaAlarms(
 	{
 		std::vector<std::string> paths;
 		std::istringstream       pathStream(StringMacros::decodeURIComponent(
-            CgiDataUtilities::getOrPostData(cgiIn, "paths")));
+		    CgiDataUtilities::getOrPostData(cgiIn, "paths")));
 		std::string              path;
 		while(std::getline(pathStream, path))
 			if(path != "")
@@ -1179,11 +1178,22 @@ const size_t MAX_COMMAND_CHANNELS = 200;
 ///	match the regular expression, if each of the required channels has the required value
 struct ChannelCommandRule
 {
-	boost::regex channel;
-	std::string  value;
+	std::regex  channel;
+	std::string value;
 	std::vector<std::pair<std::string, std::string>>
 	    requirements;  // channel (may refer to the groups of the regular expression, e.g. $1) and value
 };
+
+//==============================================================================
+/// Returns text with its control characters replaced by spaces, since they are illegal
+/// 	in JSON (e.g., a value of a PV in the reason of a refused command)
+std::string withoutControlCharacters(std::string text)
+{
+	for(auto& c : text)
+		if((unsigned char)c < 0x20 || c == 0x7f)
+			c = ' ';
+	return text;
+}  // end withoutControlCharacters()
 
 //==============================================================================
 /// Returns true if the two values of a channel are the same number or the same text
@@ -1250,7 +1260,7 @@ bool loadChannelCommandRulesFile(const std::string&               fileName,
 		if(legal)
 			try
 			{
-				rule.channel = boost::regex(fields[0]);
+				rule.channel = std::regex(fields[0]);
 				rule.value   = fields[1];
 			}
 			catch(const std::exception&)
@@ -1332,8 +1342,8 @@ std::string SlowControlsDashboardSupervisor::checkChannelCommand(
 
 	for(const auto& rule : rules)
 	{
-		boost::smatch match;
-		if(!boost::regex_match(channel, match, rule.channel))
+		std::smatch match;
+		if(!std::regex_match(channel, match, rule.channel))
 			continue;
 		if(onlyRequestChannels)
 			interface_->getCurrentValue(channel);
@@ -1404,7 +1414,9 @@ void SlowControlsDashboardSupervisor::GetChannelCommandInfo(
 	    "JSON",
 	    StringMacros::encodeURIComponent(
 	        std::string("{\"canCommand\":") + (reason == "" ? "true" : "false") +
-	        ",\"reason\":\"" + StringMacros::escapeJSONStringEntities(reason) + "\"}"));
+	        ",\"reason\":\"" +
+	        StringMacros::escapeJSONStringEntities(withoutControlCharacters(reason)) +
+	        "\"}"));
 }  // end GetChannelCommandInfo()
 
 //==============================================================================
@@ -1462,6 +1474,7 @@ void SlowControlsDashboardSupervisor::SetChannelValues(
 		std::string reason = checkChannelCommand(channel, value);
 		if(reason == "")
 			reason = interface_->setChannelValue(channel, value);
+		reason = withoutControlCharacters(reason);
 		if(reason == "")
 		{
 			++writtenCount;
@@ -1601,9 +1614,7 @@ void SlowControlsDashboardSupervisor::GetUserPermissions(
     cgicc::Cgicc& /*cgiIn*/,
     HttpXmlDocument& /*xmlOut*/,
     const WebUsers::RequestUserInfo& /*userInfo*/)
-{
-	return;
-}
+{ return; }
 
 //==============================================================================
 void SlowControlsDashboardSupervisor::GenerateUID(cgicc::Cgicc& /*cgiIn*/,
