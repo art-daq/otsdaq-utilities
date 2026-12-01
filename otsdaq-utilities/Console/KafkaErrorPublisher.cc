@@ -49,9 +49,7 @@ void deliveryReportCallback(rd_kafka_t* /*rk*/,
 //==============================================================================
 /// error callback, called from poll(), e.g. when all brokers are down
 void errorCallback(rd_kafka_t* /*rk*/, int /*err*/, const char* reason, void* opaque)
-{
-	((KafkaErrorPublisher*)opaque)->lastKafkaError_ = reason;
-}  // end errorCallback()
+{ ((KafkaErrorPublisher*)opaque)->lastKafkaError_ = reason; }  // end errorCallback()
 
 //==============================================================================
 /// log callback, to keep librdkafka from printing to stderr at every reconnect attempt

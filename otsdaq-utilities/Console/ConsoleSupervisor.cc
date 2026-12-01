@@ -333,41 +333,41 @@ try
 							cs->firstErrorMessage_     = cs->messages_.back().getMsg();
 						}
 
-					cs->lastErrorMessageTime_ = time(0);
-					++cs->errorCount_;
-					cs->lastErrorMessage_ = cs->messages_.back().getMsg();
+						cs->lastErrorMessageTime_ = time(0);
+						++cs->errorCount_;
+						cs->lastErrorMessage_ = cs->messages_.back().getMsg();
 
-					//Note: to avoid recursive publishing, Label=Console is not published
-					if(cs->kafkaErrorPublisher_->isEnabled() &&
-					   cs->messages_.back().getLabel() != "Console")
-					{
-						const auto& fields = cs->messages_.back().fields;
-						auto field = [&fields](ConsoleMessageStruct::FieldType type) {
-							auto it = fields.find(type);
-							return it == fields.end() ? std::string() : it->second;
-						};
-						cs->kafkaErrorPublisher_->publishError(
-						    field(ConsoleMessageStruct::FieldType::TIMESTAMP),
-						    field(ConsoleMessageStruct::FieldType::HOSTNAME),
-						    field(ConsoleMessageStruct::FieldType::SOURCE),
-						    field(ConsoleMessageStruct::FieldType::SOURCEID),
-						    field(ConsoleMessageStruct::FieldType::LABEL),
-						    field(ConsoleMessageStruct::FieldType::FILE),
-						    field(ConsoleMessageStruct::FieldType::LINE),
-						    field(ConsoleMessageStruct::FieldType::MSG));
+						//Note: to avoid recursive publishing, Label=Console is not published
+						if(cs->kafkaErrorPublisher_->isEnabled() &&
+						   cs->messages_.back().getLabel() != "Console")
+						{
+							const auto& fields = cs->messages_.back().fields;
+							auto field = [&fields](ConsoleMessageStruct::FieldType type) {
+								auto it = fields.find(type);
+								return it == fields.end() ? std::string() : it->second;
+							};
+							cs->kafkaErrorPublisher_->publishError(
+							    field(ConsoleMessageStruct::FieldType::TIMESTAMP),
+							    field(ConsoleMessageStruct::FieldType::HOSTNAME),
+							    field(ConsoleMessageStruct::FieldType::SOURCE),
+							    field(ConsoleMessageStruct::FieldType::SOURCEID),
+							    field(ConsoleMessageStruct::FieldType::LABEL),
+							    field(ConsoleMessageStruct::FieldType::FILE),
+							    field(ConsoleMessageStruct::FieldType::LINE),
+							    field(ConsoleMessageStruct::FieldType::MSG));
+						}
 					}
-				}
-				else if(cs->messages_.back().getLevel() == "Warning")
-				{
-          if(cs->warnCount_ == 0)
-          {
-            cs->firstWarnMessageTime_ = time(0);
-            cs->firstWarnMessage_     = cs->messages_.back().getMsg();
-          }
-          cs->lastWarnMessageTime_ = time(0);
-          ++cs->warnCount_;
-          cs->lastWarnMessage_ = cs->messages_.back().getMsg();
-
+					else if(cs->messages_.back().getLevel() == "Warning")
+					{
+						if(cs->warnCount_ == 0)
+						{
+							cs->firstWarnMessageTime_ = time(0);
+							cs->firstWarnMessage_     = cs->messages_.back().getMsg();
+						}
+						cs->lastWarnMessageTime_ = time(0);
+						++cs->warnCount_;
+						cs->lastWarnMessage_ = cs->messages_.back().getMsg();
+					}
 					else if(cs->messages_.back().getLevel() == "Info")
 					{
 						if(cs->infoCount_ == 0)
@@ -472,11 +472,11 @@ try
 				}
 				c = nextMessage;
 			}  // end handle message stacking in packet
-		}      // end received packet handling
-		else   // idle network handling
+		}  // end received packet handling
+		else  // idle network handling
 		{
 			if(i < 120)  // if nothing received for 120 seconds, then something is wrong
-			             // with Console configuration
+				         // with Console configuration
 				++i;
 
 			sleep(1);  // sleep one second, if timeout
@@ -1984,7 +1984,7 @@ void ConsoleSupervisor::request(const std::string&               requestType,
 			    CgiDataUtilities::postData(cgiIn, "needle"));
 			uint32_t    priority = CgiDataUtilities::postDataAsInt(cgiIn, "priority");
 			std::string action   = StringMacros::decodeURIComponent(
-                CgiDataUtilities::postData(cgiIn, "action"));
+			    CgiDataUtilities::postData(cgiIn, "action"));
 			uint32_t triggerOnCount =
 			    CgiDataUtilities::postDataAsInt(cgiIn, "triggerOnCount");
 			bool doLoop =

@@ -324,8 +324,8 @@ void KafkaAlarmReader::readLoop(void)
 		else if(message->err)
 		{
 			std::lock_guard<std::mutex> lock(mutex_);
-			lastKafkaError_ = (topic != "" ? "Topic '" + topic + "': " : "") +
-			                  rd_kafka_message_errstr(message);
+			lastKafkaError_     = (topic != "" ? "Topic '" + topic + "': " : "") +
+			                      rd_kafka_message_errstr(message);
 			lastKafkaErrorTime_ = time(0);
 		}
 		else
@@ -587,7 +587,7 @@ std::string KafkaAlarmReader::getAlarmTreeJSON(
 			const bool acknowledged = isAcknowledged(state.severity);
 			for(std::string node = getParentPath(statePair.first); node != "";
 			    node             = getParentPath(node))
-                ++(acknowledged ? counts[node].acknowledged : counts[node].active);
+				++(acknowledged ? counts[node].acknowledged : counts[node].active);
 		}
 
 		// children of every node

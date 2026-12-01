@@ -1,10 +1,12 @@
 #ifndef _ots_ConsoleSupervisor_h_
 #define _ots_ConsoleSupervisor_h_
 
-#include <boost/regex.hpp>
-#include <boost/tokenizer.hpp>
 #include "otsdaq-utilities/Console/KafkaErrorPublisher.h"
 #include "otsdaq/CoreSupervisors/CoreSupervisorBase.h"
+
+#include <regex>
+#include <string>
+#include <vector>
 
 #include <memory>  //for std::unique_ptr
 #include <mutex>   //for std::mutex
