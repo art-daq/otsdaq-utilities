@@ -7,7 +7,6 @@ SOURCE ConsoleSupervisor.cc KafkaErrorPublisher.cc version.cc
 		 LIBRARIES PUBLIC
 		 otsdaq::CoreSupervisors
 		 otsdaq::NetworkUtilities
-		 Boost::regex
 )
 
 # Optional publishing of Console errors to Kafka (enabled if librdkafka is found)

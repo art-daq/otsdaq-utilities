@@ -8,10 +8,10 @@
 #include "otsdaq/TablePlugins/IterateTable.h"
 #include "otsdaq/XmlUtilities/HttpXmlDocument.h"
 
-#include <boost/stacktrace.hpp>
-
 #include "otsdaq/GatewaySupervisor/GatewaySupervisor.h"  //for saveModifiedVersionXML()
-#include "otsdaq/TablePlugins/ARTDAQTableBase/ARTDAQTableBase.h"  //for artdaq extraction
+#ifndef OTS_LITE
+#include "otsdaq-artdaqinterface/TablePlugins/ARTDAQTableBase/ARTDAQTableBase.h"  //for artdaq extraction
+#endif
 #include "otsdaq/TablePlugins/XDAQContextTable/XDAQContextTable.h"  //for context relaunch
 
 #include <xdaq/NamespaceURI.h>
@@ -23,7 +23,9 @@
 #include <thread>
 #include <utility>
 
+#include <algorithm>
 #include <memory>
+#include <optional>
 
 using namespace ots;
 
@@ -52,7 +54,9 @@ ConfigurationGUISupervisor::ConfigurationGUISupervisor(xdaq::ApplicationStub* st
 	INIT_MF("." /*directory used is USER_DATA/LOG/.*/);
 
 	// make macro directories in case they don't exist
+#ifndef OTS_LITE
 	mkdir(((std::string)ARTDAQTableBase::ARTDAQ_CONFIG_LAYOUTS_PATH).c_str(), 0755);
+#endif
 
 	init();
 
@@ -1207,6 +1211,7 @@ try
 			__SUP_SS_THROW__;
 		}
 	}
+#ifndef OTS_LITE
 	else if(requestType == "getArtdaqNodes")
 	{
 		std::string modifiedTables  = CgiDataUtilities::postData(cgiIn, "modifiedTables");
@@ -1273,6 +1278,16 @@ try
 		handleSaveArtdaqNodeLayoutXML(
 		    xmlOut, cfgMgr, layout, contextGroupName, TableGroupKey(contextGroupKey));
 	}
+#else
+	else if(requestType == "getArtdaqNodes" || requestType == "saveArtdaqNodes" ||
+	        requestType == "getArtdaqNodeLayout" || requestType == "saveArtdaqNodeLayout")
+	{
+		__SUP_SS__ << "Request '" << requestType
+		           << "' needs artdaq, which is not part of the OTS_LITE build." << __E__;
+		__SUP_COUT_ERR__ << ss.str();
+		xmlOut.addTextElementToData("Error", ss.str());
+	}
+#endif
 	else if(requestType == "checkAffectedActiveGroups")
 	{
 		std::string groupName      = CgiDataUtilities::getData(cgiIn, "groupName");
@@ -1451,6 +1466,7 @@ try
 			{
 			}
 		}
+#ifndef OTS_MAXLITE  // cet::exception exists only with cetlib
 		catch(cet::exception& e)
 		{
 			// NOTE it is critical for flimsy error parsing in JS GUI to leave
@@ -1472,6 +1488,7 @@ try
 			{
 			}
 		}
+#endif
 		catch(...)
 		{
 			__SUP_COUT__ << "Unknown error detected!" << __E__;
@@ -9103,6 +9120,7 @@ void ConfigurationGUISupervisor::handleTablesXML(HttpXmlDocument&        xmlOut,
 
 }  // end handleTablesXML()
 
+#ifndef OTS_LITE  // artdaq node handlers need ARTDAQTableBase
 //==============================================================================
 /// handleGetArtdaqNodeRecordsXML
 ///	get artdaq nodes for specified or active groups
@@ -9506,7 +9524,7 @@ void ConfigurationGUISupervisor::handleLoadArtdaqNodeLayoutXML(
 {
 	bool usingActiveGroups = (contextGroupName == "" || contextGroupKey.isInvalid());
 
-	//NOTE: must be same/similar code as otsdaq/otsdaq/TablePlugins/ARTDAQTableBase/ARTDAQTableBase.cc:2332
+	//NOTE: must be same/similar code as otsdaq-artdaqinterface/otsdaq-artdaqinterface/TablePlugins/ARTDAQTableBase/ARTDAQTableBase.cc
 	const std::string& finalContextGroupName =
 	    usingActiveGroups
 	        ? cfgMgr->getActiveGroupName(ConfigurationManager::GroupType::CONTEXT_TYPE)
@@ -9674,6 +9692,7 @@ void ConfigurationGUISupervisor::handleSaveArtdaqNodeLayoutXML(
 	fclose(fp);
 
 }  // end handleSaveArtdaqNodeLayoutXML()
+#endif  // OTS_LITE
 
 //==============================================================================
 /// handleOtherSubsystemActiveGroups

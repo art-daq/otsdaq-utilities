@@ -11,6 +11,7 @@
 #include <stdio.h>     //for file rename
 #include <sys/stat.h>  //for mkdir
 #include <unistd.h>    //for truncate
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>  //for std::filesytem
@@ -532,6 +533,13 @@ void MacroMakerSupervisor::RemoteControlWorkLoop(MacroMakerSupervisor* theSuperv
 
 			try
 			{
+				// same rule as the web requests: no front-end requests during a transition
+				if(buffer == "GetFrontendMacroInfo" ||
+				   buffer.find("RunFrontendMacro") == 0 ||
+				   buffer.find("UniversalRead") == 0 ||
+				   buffer.find("UniversalWrite") == 0)
+					theSupervisor->throwIfSystemTransitionInProgress();
+
 				if(buffer == "GetFrontendMacroInfo")
 				{
 					std::string macroPath = (std::string)MACROS_DB_PATH + "NO-USER" + "/";
@@ -688,15 +696,35 @@ void MacroMakerSupervisor::RemoteControlWorkLoop(MacroMakerSupervisor* theSuperv
 					}
 
 					// Collect any task error before cleanup so group is always removed
+					// and collect the errors from all targets into one report
 					std::string taskError;
-					for(auto& task : group->tasks_)
 					{
-						if(task->parameters_.feMacroRunError_ != "")
+						size_t            failedTargetCount = 0;
+						std::stringstream allTargetErrors;
+						for(auto& task : group->tasks_)
 						{
-							taskError = task->parameters_.feMacroRunError_;
-							break;
+							if(task->parameters_.feMacroRunError_ == "")
+							{
+								xmldoc.copyDataChildren(task->parameters_.xmldoc_);
+								continue;
+							}
+							++failedTargetCount;
+							allTargetErrors
+							    << "\n\n===== Error " << failedTargetCount
+							    << ", target UID=" << task->parameters_.feUIDSelected_
+							    << " =====\n"
+							    << task->parameters_.feMacroRunError_;
 						}
-						xmldoc.copyDataChildren(task->parameters_.xmldoc_);
+						if(failedTargetCount)
+						{
+							std::stringstream taskErrorStream;
+							taskErrorStream << "FE Macro failed on " << failedTargetCount
+							                << " of " << group->tasks_.size()
+							                << " target(s). The other targets completed "
+							                   "without error."
+							                << allTargetErrors.str();
+							taskError = taskErrorStream.str();
+						}
 					}
 
 					{
@@ -1241,12 +1269,35 @@ catch(...)
 }  // end request() error handling
 
 //==============================================================================
+/// throwIfSystemTransitionInProgress
+///	Throws while the Gateway reports a transition in progress
+///	(see CoreSupervisorBase::systemTransitionNotice).
+void MacroMakerSupervisor::throwIfSystemTransitionInProgress(void)
+{
+	if(!CoreSupervisorBase::isSystemTransitionInProgress())
+		return;
+
+	__SUP_SS__ << "Front-end requests through Macro Maker are not available until the '"
+	           << CoreSupervisorBase::getSystemTransitionName()
+	           << "' transition finishes. Try again when it is done." << __E__;
+	__SUP_SS_THROW__;
+}  // end throwIfSystemTransitionInProgress()
+
+//==============================================================================
 
 void MacroMakerSupervisor::handleRequest(const std::string                Command,
                                          HttpXmlDocument&                 xmldoc,
                                          cgicc::Cgicc&                    cgi,
                                          const WebUsers::RequestUserInfo& userInfo)
 {
+	// User requests that reach the front-ends are not allowed during a transition
+	//	(a front-end doing its transition may be waiting on Macro Maker, and the list of
+	//	FE Macros is only fully registered once the Configure transition finishes).
+	//	Note: front-end to front-end forwarding (frontEndCommunicationRequest) stays open.
+	if(Command == "FElist" || Command == "getFEMacroList" || Command == "runFEMacro" ||
+	   Command == "readData" || Command == "writeData")
+		throwIfSystemTransitionInProgress();
+
 	if(Command == "FElist")  // called by MacroMaker GUI
 	{
 		//make user directories if needed
@@ -2727,6 +2778,9 @@ void MacroMakerSupervisor::makeSequencePublic(cgicc::Cgicc&      cgi,
 	    StringMacros::decodeURIComponent(CgiDataUtilities::getData(cgi, "name"));
 	__SUP_COUTV__(name);
 
+	bool overwrite = CgiDataUtilities::getDataAsInt(cgi, "overwrite");
+	__SUP_COUTV__(overwrite);
+
 	bool isPublic = (name.find("public/") == 0 ? true : false);
 	__SUP_COUTV__(isPublic);
 	if(isPublic)
@@ -2759,7 +2813,7 @@ void MacroMakerSupervisor::makeSequencePublic(cgicc::Cgicc&      cgi,
 	                          WebUsers::DEFAULT_ADMIN_USERNAME + "/" + fixedName + ".dat";
 	__SUP_COUT__ << destination << __E__;
 
-	if(std::filesystem::exists(destination))
+	if(!overwrite && std::filesystem::exists(destination))
 	{
 		__SUP_SS__ << "The sequence name '" << fixedName
 		           << "' already exists in the admin/public location: " << destination
@@ -2767,9 +2821,8 @@ void MacroMakerSupervisor::makeSequencePublic(cgicc::Cgicc&      cgi,
 		__SUP_SS_THROW__;
 	}
 
-	//copy if file does not already exist
 	std::filesystem::copy_file(
-	    source, destination, std::filesystem::copy_options::skip_existing);
+	    source, destination, std::filesystem::copy_options::overwrite_existing);
 	__SUP_COUT__ << "Successfully made " << fixedName
 	             << " public at path: " << destination << __E__;
 }  //end deleteFEMacroSequence()
@@ -3079,28 +3132,34 @@ void MacroMakerSupervisor::exportFEMacro(HttpXmlDocument&   xmldoc,
 	}
 
 	// find first .h and .cc with the plugin name
+	//	The constructor and the methods of an FE plugin are in <Plugin>Impl.cc when the plugin is split
+	//	into an implementation library (<Plugin>_interface.cc then holds only DEFINE_OTS_INTERFACE), or all in
+	//	<Plugin>_interface.cc in older single-file plugins: prefer Impl.cc, fall back to _interface.cc.
 	std::string headerFile      = pluginName + ".h";
-	std::string sourceFile      = pluginName + "_interface.cc";
+	std::string sourceFile      = pluginName + "Impl.cc";
 	bool        foundHeaderFile = false;
 	bool        foundSourceFile = false;
 	for(const auto& filePath : specialsCodeMapIt->second)
-	{
-		if(!foundHeaderFile && filePath.find(headerFile) != std::string::npos)
+		if(filePath.find(headerFile) != std::string::npos)
 		{
 			foundHeaderFile = true;
 			headerFile      = filePath;
 			__SUP_COUT__ << "found headerFile=" << filePath << __E__;
-		}
-		if(!foundSourceFile && filePath.find(sourceFile) != std::string::npos)
-		{
-			foundSourceFile = true;
-			sourceFile      = filePath;
-			__SUP_COUT__ << "found sourceFile=" << filePath << __E__;
-		}
-
-		if(foundSourceFile && foundHeaderFile)
 			break;
-	}  // end file search loop
+		}
+	for(int attempt = 0; attempt < 2 && !foundSourceFile; ++attempt)
+	{
+		if(attempt == 1)  // not a split plugin: the older single-file layout
+			sourceFile = pluginName + "_interface.cc";
+		for(const auto& filePath : specialsCodeMapIt->second)
+			if(filePath.find(sourceFile) != std::string::npos)
+			{
+				foundSourceFile = true;
+				sourceFile      = filePath;
+				__SUP_COUT__ << "found sourceFile=" << filePath << __E__;
+				break;
+			}
+	}  // end file search
 
 	if(!foundHeaderFile)
 	{
@@ -3182,7 +3241,8 @@ void MacroMakerSupervisor::exportFEMacro(HttpXmlDocument&   xmldoc,
 		{
 			__SS__ << "Could not find the code insert position in the source file '"
 			       << sourceFile << ".' The FE plugin class constructor must be '"
-			       << pluginName << ":" << pluginName << "' - is this the case?" << __E__;
+			       << pluginName << "::" << pluginName << "' - is this the case?"
+			       << __E__;
 			__SS_THROW__;
 		}
 		__SUP_COUTV__(insertPos);
@@ -3239,14 +3299,21 @@ void MacroMakerSupervisor::exportFEMacro(HttpXmlDocument&   xmldoc,
 
 	// find end of source to append FE Macro function
 	{
+		// single-file plugins end with DEFINE_OTS_INTERFACE(<Plugin>): insert the function before it;
+		// a <Plugin>Impl.cc has none (it is in <Plugin>_interface.cc): append at the end of the file
+		// (an Impl.cc has 'using namespace ots;' at file scope, no enclosing namespace block)
 		auto insertPos = contents.rfind("DEFINE_OTS_INTERFACE");
 		if(insertPos == std::string::npos)
 		{
-			__SS__ << "Could not find the code insert position in the source file '"
-			       << sourceFile
-			       << ".' The FE plugin class must end with a 'DEFINE_OTS_INTERFACE("
-			       << pluginName << ")' - is this the case?" << __E__;
-			__SS_THROW__;
+			if(sourceFile.find("Impl.cc") == std::string::npos)
+			{
+				__SS__ << "Could not find the code insert position in the source file '"
+				       << sourceFile
+				       << ".' The FE plugin class must end with a 'DEFINE_OTS_INTERFACE("
+				       << pluginName << ")' - is this the case?" << __E__;
+				__SS_THROW__;
+			}
+			insertPos = contents.size();
 		}
 		__SUP_COUTV__(insertPos);
 
@@ -3391,23 +3458,28 @@ void MacroMakerSupervisor::createCode(std::ostream&                   out,
 
 	out << "\n"
 	    << tabOffset << "\t"
-	    << "char *address \t= new char[universalAddressSize_]{0};	//create address "
+	    << "[[maybe_unused]] char *address \t= new char[universalAddressSize_]{0};	"
+	       "//create address "
 	       "buffer of interface size and init to all 0";
 	out << "\n"
 	    << tabOffset << "\t"
-	    << "char *data \t\t= new char[universalDataSize_]{0};		//create data buffer "
+	    << "[[maybe_unused]] char *data \t\t= new char[universalDataSize_]{0};		"
+	       "//create data buffer "
 	       "of interface size and init to all 0";
 
 	out << "\n"
 	    << tabOffset << "\t"
-	    << "uint64_t macroAddress;		//create macro address buffer (size 8 bytes)";
+	    << "[[maybe_unused]] uint64_t macroAddress;		//create macro address buffer "
+	       "(size 8 bytes)";
 	out << "\n"
 	    << tabOffset << "\t"
-	    << "uint64_t macroData;			//create macro address buffer (size 8 bytes)";
+	    << "[[maybe_unused]] uint64_t macroData;			//create macro address "
+	       "buffer (size 8 bytes)";
 
 	out << "\n"
 	    << tabOffset << "\t"
-	    << "std::map<std::string /*arg name*/,uint64_t /*arg val*/> macroArgs; //create "
+	    << "[[maybe_unused]] std::map<std::string /*arg name*/,uint64_t /*arg val*/> "
+	       "macroArgs; //create "
 	       "map from arg name to 64-bit number";
 
 	// loop through each macro command
@@ -3785,12 +3857,31 @@ try
 				if(task->bar_)
 					task->bar_->complete();
 
-			// check for any errors
-			for(auto& task : targetGroup->tasks_)
+			// check for any errors, and collect the errors from all targets into one report
 			{
-				if(task->parameters_.feMacroRunError_ != "")
+				size_t            failedTargetCount = 0;
+				std::stringstream allTargetErrors;
+				std::string       failedTargetUIDs;  // comma-separated list
+				for(auto& task : targetGroup->tasks_)
 				{
-					__SUP_SS__ << task->parameters_.feMacroRunError_;
+					if(task->parameters_.feMacroRunError_ == "")
+						continue;
+					++failedTargetCount;
+					if(failedTargetUIDs != "")
+						failedTargetUIDs += ", ";
+					failedTargetUIDs += task->parameters_.feUIDSelected_;
+					allTargetErrors << "\n\n===== Error " << failedTargetCount
+					                << ", target UID=" << task->parameters_.feUIDSelected_
+					                << " =====\n"
+					                << task->parameters_.feMacroRunError_;
+				}
+				if(failedTargetCount)
+				{
+					__SUP_SS__ << "FE Macro failed on " << failedTargetCount << " of "
+					           << targetGroup->tasks_.size()
+					           << " target(s). The other targets completed without error."
+					           << "\nTargets with errors: " << failedTargetUIDs
+					           << allTargetErrors.str() << __E__;
 					__SUP_SS_THROW__;
 				}
 			}
@@ -3989,11 +4080,26 @@ try
 	}
 	else  //all done synchronously
 	{
-		for(auto& task : group->tasks_)
+		// check for any errors, and collect the errors from all targets into one report
 		{
-			if(task->parameters_.feMacroRunError_ != "")
+			size_t            failedTargetCount = 0;
+			std::stringstream allTargetErrors;
+			for(auto& task : group->tasks_)
 			{
-				__SUP_SS__ << task->parameters_.feMacroRunError_;
+				if(task->parameters_.feMacroRunError_ == "")
+					continue;
+				++failedTargetCount;
+				allTargetErrors << "\n\n===== Error " << failedTargetCount
+				                << ", target UID=" << task->parameters_.feUIDSelected_
+				                << " =====\n"
+				                << task->parameters_.feMacroRunError_;
+			}
+			if(failedTargetCount)
+			{
+				__SUP_SS__ << "FE Macro failed on " << failedTargetCount << " of "
+				           << group->tasks_.size()
+				           << " target(s). The other targets completed without error."
+				           << allTargetErrors.str() << __E__;
 				__SUP_SS_THROW__;
 			}
 		}
@@ -4176,6 +4282,24 @@ try
 	                         false /* saveToHistory */,
 	                         &feMacroRunThreadStruct->realProgress_);
 
+	// runFEMacro() does not throw when the front-end reports a failure; it records the
+	//	failure as "Error" in this target's xmldoc. Copy any such errors to feMacroRunError_
+	//	(before marking done) so the group report includes this target with all the others.
+	{
+		unsigned int errorOccurrence = 0;
+		std::string  targetError =
+		    feMacroRunThreadStruct->parameters_.xmldoc_.getMatchingValue(
+		        "Error", errorOccurrence++);
+		while(targetError != "")
+		{
+			if(feMacroRunThreadStruct->parameters_.feMacroRunError_ != "")
+				feMacroRunThreadStruct->parameters_.feMacroRunError_ += "\n\n";
+			feMacroRunThreadStruct->parameters_.feMacroRunError_ += targetError;
+			targetError = feMacroRunThreadStruct->parameters_.xmldoc_.getMatchingValue(
+			    "Error", errorOccurrence++);
+		}
+	}
+
 	feMacroRunThreadStruct->parameters_.doneTime_ = time(0);
 	feMacroRunThreadStruct->feMacroRunDone_       = true;
 	__COUT__ << "runFEMacro thread done. threadid = " << std::this_thread::get_id()
@@ -4325,7 +4449,7 @@ void MacroMakerSupervisor::runFEMacro(HttpXmlDocument&   xmldoc,
 			        macroName.c_str(),
 			        StringMacros::getTimestampString().c_str());
 			fprintf(fp,
-			        "### \t Target front-ends (count=%lu): %s\n",
+			        "### \t Target front-ends (count=%zu): %s\n",
 			        feUIDs.size(),
 			        StringMacros::setToString(feUIDs).c_str());
 			fprintf(fp, "### \t\t Inputs: %s\n", inputArgs.c_str());
