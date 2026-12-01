@@ -439,6 +439,12 @@ void KafkaAlarmReader::handleMessage(const std::string& topic,
 		++topicStruct.messageCount;
 		topicStruct.configs[path] = config;
 	}
+#else
+	(void)topic;
+	(void)key;
+	(void)payload;
+	(void)payloadSize;
+	(void)kafkaTime;
 #endif
 }  // end handleMessage()
 
