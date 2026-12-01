@@ -1618,7 +1618,7 @@ void VisualSupervisor::request(const std::string&               requestType,
 		else
 			xmlOut.addTextElementToData("status", "Failed. Invalid path.");
 
-			//}
+		//}
 #endif
 	}
 	else if(

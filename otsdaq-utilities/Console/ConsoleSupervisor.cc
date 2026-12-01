@@ -449,11 +449,11 @@ try
 				}
 				c = nextMessage;
 			}  // end handle message stacking in packet
-		}      // end received packet handling
-		else   // idle network handling
+		}  // end received packet handling
+		else  // idle network handling
 		{
 			if(i < 120)  // if nothing received for 120 seconds, then something is wrong
-			             // with Console configuration
+				         // with Console configuration
 				++i;
 
 			sleep(1);  // sleep one second, if timeout
@@ -1959,7 +1959,7 @@ void ConsoleSupervisor::request(const std::string&               requestType,
 			    CgiDataUtilities::postData(cgiIn, "needle"));
 			uint32_t    priority = CgiDataUtilities::postDataAsInt(cgiIn, "priority");
 			std::string action   = StringMacros::decodeURIComponent(
-                CgiDataUtilities::postData(cgiIn, "action"));
+			    CgiDataUtilities::postData(cgiIn, "action"));
 			uint32_t triggerOnCount =
 			    CgiDataUtilities::postDataAsInt(cgiIn, "triggerOnCount");
 			bool doLoop =

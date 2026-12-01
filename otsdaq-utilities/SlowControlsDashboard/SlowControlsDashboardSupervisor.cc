@@ -151,9 +151,7 @@ void SlowControlsDashboardSupervisor::init(void)
 
 //==============================================================================
 void SlowControlsDashboardSupervisor::handleNewAlarms()
-{
-	__COUT__ << "DEBUG handleNewAlarms" << __E__;
-}  //end handleNewAlarms()
+{ __COUT__ << "DEBUG handleNewAlarms" << __E__; }  //end handleNewAlarms()
 
 //==============================================================================
 /// Manage channel subscriptions to Interface
@@ -883,9 +881,7 @@ void SlowControlsDashboardSupervisor::GetUserPermissions(
     cgicc::Cgicc& /*cgiIn*/,
     HttpXmlDocument& /*xmlOut*/,
     const WebUsers::RequestUserInfo& /*userInfo*/)
-{
-	return;
-}
+{ return; }
 
 //==============================================================================
 void SlowControlsDashboardSupervisor::GenerateUID(cgicc::Cgicc& /*cgiIn*/,

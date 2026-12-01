@@ -38,9 +38,7 @@ using namespace ots;
 /*! the XDAQ_INSTANTIATOR_IMPL(ns1::ns2::...) macro needs to be put into the
  * implementation file (.cc) of the XDAQ application */
 xdaq::Application* ConfigurationGUISupervisor::instantiate(xdaq::ApplicationStub* stub)
-{
-	return new ConfigurationGUISupervisor(stub);
-}
+{ return new ConfigurationGUISupervisor(stub); }
 
 //==============================================================================
 /// new user gets a table mgr assigned
@@ -746,8 +744,8 @@ try
 		std::string versionStr = CgiDataUtilities::getData(cgiIn, "version");  // from GET
 		int dataOffset = CgiDataUtilities::getDataAsInt(cgiIn, "dataOffset");  // from GET
 		int chunkSize  = CgiDataUtilities::getDataAsInt(
-            cgiIn,
-            "chunkSize");  // from GET (chunkSize is currently ignored, could use to get a few rows at a time)
+		    cgiIn,
+		    "chunkSize");  // from GET (chunkSize is currently ignored, could use to get a few rows at a time)
 		bool descriptionOnly = CgiDataUtilities::getDataAsInt(
 		    cgiIn, "descriptionOnly");  // from GET (used to get tooltip info)
 		bool allowIllegalColumns =
@@ -1387,7 +1385,7 @@ try
 		    CgiDataUtilities::getData(cgiIn, "linkToTableVersion");
 		std::string linkIdType = CgiDataUtilities::getData(cgiIn, "linkIdType");
 		std::string linkIndex  = StringMacros::decodeURIComponent(
-            CgiDataUtilities::getData(cgiIn, "linkIndex"));
+		    CgiDataUtilities::getData(cgiIn, "linkIndex"));
 		std::string linkInitId = CgiDataUtilities::getData(cgiIn, "linkInitId");
 
 		__SUP_COUT__ << "linkToTableName: " << linkToTableName << __E__;
@@ -5091,9 +5089,9 @@ try
 						memberMapAref[bkey.first] = newVersion;
 					}
 				}  // end member version conflict handling
-			}      // end B member map loop
-		}          // end context and table loop
-	}              // end top level conversion map or not loop
+			}  // end B member map loop
+		}  // end context and table loop
+	}  // end top level conversion map or not loop
 
 	// Now save groups
 
@@ -6190,9 +6188,9 @@ try
 			__COUTV__(row);
 			unsigned int numberOfInstances = atoi(paramArray[0].c_str());
 			unsigned int depth             = atoi(paramArray[1].c_str());
-			std::string  customUID         = paramArray.size() == 3
-			                                     ? StringMacros::decodeURIComponent(paramArray[2])
-			                                     : std::string("");
+			std::string  customUID = paramArray.size() == 3
+			                             ? StringMacros::decodeURIComponent(paramArray[2])
+			                             : std::string("");
 			__COUTV__(depth);
 			__COUTV__(numberOfInstances);
 			__COUTV__(customUID);
@@ -6308,7 +6306,7 @@ try
 				if(!changed)
 					needSecondaryChange =
 					    true;  // if table was unchanged, then need secondary change for
-					           // UID (groupID is already assumed needed)
+				               // UID (groupID is already assumed needed)
 				changed = true;
 			}
 
@@ -6370,7 +6368,7 @@ try
 				csvIndexStart = csvIndex + 1;
 				csvIndex      = newValue.find(',', csvIndexStart);
 				version       = TableVersion(newValue.substr(
-                    csvIndexStart, csvIndex - csvIndexStart));  // if no more commas will
+				    csvIndexStart, csvIndex - csvIndexStart));  // if no more commas will
 				// take the rest of string
 
 				if(newTable == TableViewColumnInfo::DATATYPE_LINK_DEFAULT)
@@ -6856,7 +6854,7 @@ try
 				for(const auto& alias : aliases)
 					xmlOut.addTextElementToParent("VersionAlias", alias, subparentEl);
 				hi = lo = TableVersion::INVALID;  //invalidate for fresh start
-			}                                     //end version alias handling
+			}  //end version alias handling
 
 		}  //end version loop
 
@@ -8849,8 +8847,8 @@ void ConfigurationGUISupervisor::handleTablesXML(HttpXmlDocument&        xmlOut,
 	// diagnostics: track where the time is going
 	const auto diagStartTime  = std::chrono::steady_clock::now();
 	auto       diagElapsedSec = [](const std::chrono::steady_clock::time_point& start) {
-        return std::chrono::duration<double>(std::chrono::steady_clock::now() - start)
-            .count();
+		return std::chrono::duration<double>(std::chrono::steady_clock::now() - start)
+		    .count();
 	};
 
 	if(cfgMgr->getAllGroupInfo().size() == 0 || cfgMgr->getActiveVersions().size() == 0)
@@ -9199,7 +9197,7 @@ void ConfigurationGUISupervisor::handleGetArtdaqNodeRecordsXML(
 	{
 		paramIndex = 0;
 		parentEl   = xmlOut.addTextElementToData("artdaqSupervisor",
-                                               artdaqSupervisorInfo[paramIndex++]);
+		                                         artdaqSupervisorInfo[paramIndex++]);
 		typeString = "artdaqSupervisor";
 		xmlOut.addTextElementToParent(
 		    typeString + "-status", artdaqSupervisorInfo[paramIndex++], parentEl);
@@ -10064,8 +10062,8 @@ void ConfigurationGUISupervisor::handleSearchFieldInGroupXML(
 									    groupTableEl);
 								}
 							}  // end columns
-						}      // end rows
-					}          // end try load versioned table
+						}  // end rows
+					}  // end try load versioned table
 					catch(const std::runtime_error& e)
 					{
 						__COUT_WARN__ << "Failed to search table " << tablePair.first
