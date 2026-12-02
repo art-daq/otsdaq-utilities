@@ -43,7 +43,7 @@ class MacroMakerSupervisor : public CoreSupervisorBase
 			time_t      doneTime_        = -1;
 			std::string feMacroRunError_ = "";
 			uint64_t    threadID_        = 0;  //Note: std::thread::id() is invalid thread id;
-		};                                     // end runFEMacroParameterStruct struct
+		};  // end runFEMacroParameterStruct struct
 
 		runFEMacroStruct(
 		    const HttpXmlDocument& xmldoc,
@@ -148,6 +148,7 @@ class MacroMakerSupervisor : public CoreSupervisorBase
 
 	static void RemoteControlWorkLoop(MacroMakerSupervisor* supervisorPtr);
 
+	void throwIfSystemTransitionInProgress(void);
 	void handleRequest(const std::string                Command,
 	                   HttpXmlDocument&                 xmldoc,
 	                   cgicc::Cgicc&                    cgi,
