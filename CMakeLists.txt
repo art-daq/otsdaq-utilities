@@ -80,7 +80,7 @@ endif()
 
 find_package(otsdaq 2.06.06 REQUIRED EXPORT)
 if(NOT DEFINED ENV{OTS_LITE})
-	find_package(otsdaq-artdaqinterface 3.12.00 REQUIRED EXPORT) # ARTDAQTableBase for the Configuration GUI
+	find_package(otsdaq-artdaqinterface 1.00.00 REQUIRED EXPORT) # ARTDAQTableBase for the Configuration GUI
 endif()
 find_package(XercesC 3.2 REQUIRED)
 
