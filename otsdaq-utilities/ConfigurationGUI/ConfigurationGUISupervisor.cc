@@ -8,10 +8,10 @@
 #include "otsdaq/TablePlugins/IterateTable.h"
 #include "otsdaq/XmlUtilities/HttpXmlDocument.h"
 
-#include <boost/stacktrace.hpp>
-
 #include "otsdaq/GatewaySupervisor/GatewaySupervisor.h"  //for saveModifiedVersionXML()
-#include "otsdaq/TablePlugins/ARTDAQTableBase/ARTDAQTableBase.h"  //for artdaq extraction
+#ifndef OTS_LITE
+#include "otsdaq-artdaqinterface/TablePlugins/ARTDAQTableBase/ARTDAQTableBase.h"  //for artdaq extraction
+#endif
 #include "otsdaq/TablePlugins/XDAQContextTable/XDAQContextTable.h"  //for context relaunch
 
 #include <xdaq/NamespaceURI.h>
@@ -23,7 +23,9 @@
 #include <thread>
 #include <utility>
 
+#include <algorithm>
 #include <memory>
+#include <optional>
 
 using namespace ots;
 
@@ -36,9 +38,7 @@ using namespace ots;
 /*! the XDAQ_INSTANTIATOR_IMPL(ns1::ns2::...) macro needs to be put into the
  * implementation file (.cc) of the XDAQ application */
 xdaq::Application* ConfigurationGUISupervisor::instantiate(xdaq::ApplicationStub* stub)
-{
-	return new ConfigurationGUISupervisor(stub);
-}
+{ return new ConfigurationGUISupervisor(stub); }
 
 //==============================================================================
 /// new user gets a table mgr assigned
@@ -52,7 +52,9 @@ ConfigurationGUISupervisor::ConfigurationGUISupervisor(xdaq::ApplicationStub* st
 	INIT_MF("." /*directory used is USER_DATA/LOG/.*/);
 
 	// make macro directories in case they don't exist
+#ifndef OTS_LITE
 	mkdir(((std::string)ARTDAQTableBase::ARTDAQ_CONFIG_LAYOUTS_PATH).c_str(), 0755);
+#endif
 
 	init();
 
@@ -742,8 +744,8 @@ try
 		std::string versionStr = CgiDataUtilities::getData(cgiIn, "version");  // from GET
 		int dataOffset = CgiDataUtilities::getDataAsInt(cgiIn, "dataOffset");  // from GET
 		int chunkSize  = CgiDataUtilities::getDataAsInt(
-            cgiIn,
-            "chunkSize");  // from GET (chunkSize is currently ignored, could use to get a few rows at a time)
+		    cgiIn,
+		    "chunkSize");  // from GET (chunkSize is currently ignored, could use to get a few rows at a time)
 		bool descriptionOnly = CgiDataUtilities::getDataAsInt(
 		    cgiIn, "descriptionOnly");  // from GET (used to get tooltip info)
 		bool allowIllegalColumns =
@@ -1207,6 +1209,7 @@ try
 			__SUP_SS_THROW__;
 		}
 	}
+#ifndef OTS_LITE
 	else if(requestType == "getArtdaqNodes")
 	{
 		std::string modifiedTables  = CgiDataUtilities::postData(cgiIn, "modifiedTables");
@@ -1273,6 +1276,16 @@ try
 		handleSaveArtdaqNodeLayoutXML(
 		    xmlOut, cfgMgr, layout, contextGroupName, TableGroupKey(contextGroupKey));
 	}
+#else
+	else if(requestType == "getArtdaqNodes" || requestType == "saveArtdaqNodes" ||
+	        requestType == "getArtdaqNodeLayout" || requestType == "saveArtdaqNodeLayout")
+	{
+		__SUP_SS__ << "Request '" << requestType
+		           << "' needs artdaq, which is not part of the OTS_LITE build." << __E__;
+		__SUP_COUT_ERR__ << ss.str();
+		xmlOut.addTextElementToData("Error", ss.str());
+	}
+#endif
 	else if(requestType == "checkAffectedActiveGroups")
 	{
 		std::string groupName      = CgiDataUtilities::getData(cgiIn, "groupName");
@@ -1372,7 +1385,7 @@ try
 		    CgiDataUtilities::getData(cgiIn, "linkToTableVersion");
 		std::string linkIdType = CgiDataUtilities::getData(cgiIn, "linkIdType");
 		std::string linkIndex  = StringMacros::decodeURIComponent(
-            CgiDataUtilities::getData(cgiIn, "linkIndex"));
+		    CgiDataUtilities::getData(cgiIn, "linkIndex"));
 		std::string linkInitId = CgiDataUtilities::getData(cgiIn, "linkInitId");
 
 		__SUP_COUT__ << "linkToTableName: " << linkToTableName << __E__;
@@ -1451,6 +1464,7 @@ try
 			{
 			}
 		}
+#ifndef OTS_MAXLITE  // cet::exception exists only with cetlib
 		catch(cet::exception& e)
 		{
 			// NOTE it is critical for flimsy error parsing in JS GUI to leave
@@ -1472,6 +1486,7 @@ try
 			{
 			}
 		}
+#endif
 		catch(...)
 		{
 			__SUP_COUT__ << "Unknown error detected!" << __E__;
@@ -5074,9 +5089,9 @@ try
 						memberMapAref[bkey.first] = newVersion;
 					}
 				}  // end member version conflict handling
-			}      // end B member map loop
-		}          // end context and table loop
-	}              // end top level conversion map or not loop
+			}  // end B member map loop
+		}  // end context and table loop
+	}  // end top level conversion map or not loop
 
 	// Now save groups
 
@@ -6173,9 +6188,9 @@ try
 			__COUTV__(row);
 			unsigned int numberOfInstances = atoi(paramArray[0].c_str());
 			unsigned int depth             = atoi(paramArray[1].c_str());
-			std::string  customUID         = paramArray.size() == 3
-			                                     ? StringMacros::decodeURIComponent(paramArray[2])
-			                                     : std::string("");
+			std::string  customUID = paramArray.size() == 3
+			                             ? StringMacros::decodeURIComponent(paramArray[2])
+			                             : std::string("");
 			__COUTV__(depth);
 			__COUTV__(numberOfInstances);
 			__COUTV__(customUID);
@@ -6291,7 +6306,7 @@ try
 				if(!changed)
 					needSecondaryChange =
 					    true;  // if table was unchanged, then need secondary change for
-					           // UID (groupID is already assumed needed)
+				               // UID (groupID is already assumed needed)
 				changed = true;
 			}
 
@@ -6353,7 +6368,7 @@ try
 				csvIndexStart = csvIndex + 1;
 				csvIndex      = newValue.find(',', csvIndexStart);
 				version       = TableVersion(newValue.substr(
-                    csvIndexStart, csvIndex - csvIndexStart));  // if no more commas will
+				    csvIndexStart, csvIndex - csvIndexStart));  // if no more commas will
 				// take the rest of string
 
 				if(newTable == TableViewColumnInfo::DATATYPE_LINK_DEFAULT)
@@ -6839,7 +6854,7 @@ try
 				for(const auto& alias : aliases)
 					xmlOut.addTextElementToParent("VersionAlias", alias, subparentEl);
 				hi = lo = TableVersion::INVALID;  //invalidate for fresh start
-			}                                     //end version alias handling
+			}  //end version alias handling
 
 		}  //end version loop
 
@@ -8832,8 +8847,8 @@ void ConfigurationGUISupervisor::handleTablesXML(HttpXmlDocument&        xmlOut,
 	// diagnostics: track where the time is going
 	const auto diagStartTime  = std::chrono::steady_clock::now();
 	auto       diagElapsedSec = [](const std::chrono::steady_clock::time_point& start) {
-        return std::chrono::duration<double>(std::chrono::steady_clock::now() - start)
-            .count();
+		return std::chrono::duration<double>(std::chrono::steady_clock::now() - start)
+		    .count();
 	};
 
 	if(cfgMgr->getAllGroupInfo().size() == 0 || cfgMgr->getActiveVersions().size() == 0)
@@ -9103,6 +9118,7 @@ void ConfigurationGUISupervisor::handleTablesXML(HttpXmlDocument&        xmlOut,
 
 }  // end handleTablesXML()
 
+#ifndef OTS_LITE  // artdaq node handlers need ARTDAQTableBase
 //==============================================================================
 /// handleGetArtdaqNodeRecordsXML
 ///	get artdaq nodes for specified or active groups
@@ -9181,7 +9197,7 @@ void ConfigurationGUISupervisor::handleGetArtdaqNodeRecordsXML(
 	{
 		paramIndex = 0;
 		parentEl   = xmlOut.addTextElementToData("artdaqSupervisor",
-                                               artdaqSupervisorInfo[paramIndex++]);
+		                                         artdaqSupervisorInfo[paramIndex++]);
 		typeString = "artdaqSupervisor";
 		xmlOut.addTextElementToParent(
 		    typeString + "-status", artdaqSupervisorInfo[paramIndex++], parentEl);
@@ -9506,7 +9522,7 @@ void ConfigurationGUISupervisor::handleLoadArtdaqNodeLayoutXML(
 {
 	bool usingActiveGroups = (contextGroupName == "" || contextGroupKey.isInvalid());
 
-	//NOTE: must be same/similar code as otsdaq/otsdaq/TablePlugins/ARTDAQTableBase/ARTDAQTableBase.cc:2332
+	//NOTE: must be same/similar code as otsdaq-artdaqinterface/otsdaq-artdaqinterface/TablePlugins/ARTDAQTableBase/ARTDAQTableBase.cc
 	const std::string& finalContextGroupName =
 	    usingActiveGroups
 	        ? cfgMgr->getActiveGroupName(ConfigurationManager::GroupType::CONTEXT_TYPE)
@@ -9674,6 +9690,7 @@ void ConfigurationGUISupervisor::handleSaveArtdaqNodeLayoutXML(
 	fclose(fp);
 
 }  // end handleSaveArtdaqNodeLayoutXML()
+#endif  // OTS_LITE
 
 //==============================================================================
 /// handleOtherSubsystemActiveGroups
@@ -10045,8 +10062,8 @@ void ConfigurationGUISupervisor::handleSearchFieldInGroupXML(
 									    groupTableEl);
 								}
 							}  // end columns
-						}      // end rows
-					}          // end try load versioned table
+						}  // end rows
+					}  // end try load versioned table
 					catch(const std::runtime_error& e)
 					{
 						__COUT_WARN__ << "Failed to search table " << tablePair.first

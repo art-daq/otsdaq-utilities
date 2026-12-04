@@ -3,10 +3,9 @@
 #include <sys/stat.h>  //for stat() quickly checking if file exists
 #include <thread>      //for std::thread
 
+#include <functional>
 #include "otsdaq/SlowControlsCore/MakeSlowControls.h"
 #include "otsdaq/SlowControlsCore/SlowControlsVInterface.h"
-
-#include <boost/regex.hpp>
 
 using namespace ots;
 
@@ -152,9 +151,7 @@ void SlowControlsDashboardSupervisor::init(void)
 
 //==============================================================================
 void SlowControlsDashboardSupervisor::handleNewAlarms()
-{
-	__COUT__ << "DEBUG handleNewAlarms" << __E__;
-}  //end handleNewAlarms()
+{ __COUT__ << "DEBUG handleNewAlarms" << __E__; }  //end handleNewAlarms()
 
 //==============================================================================
 /// Manage channel subscriptions to Interface
@@ -884,9 +881,7 @@ void SlowControlsDashboardSupervisor::GetUserPermissions(
     cgicc::Cgicc& /*cgiIn*/,
     HttpXmlDocument& /*xmlOut*/,
     const WebUsers::RequestUserInfo& /*userInfo*/)
-{
-	return;
-}
+{ return; }
 
 //==============================================================================
 void SlowControlsDashboardSupervisor::GenerateUID(cgicc::Cgicc& /*cgiIn*/,
