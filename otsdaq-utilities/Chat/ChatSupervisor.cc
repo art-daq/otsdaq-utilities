@@ -551,7 +551,7 @@ void ChatSupervisor::receiveFromSlack()
 			    }
 		    };
 
-		// Keep OTS chat percent-encoding expected by WebGUI/html/Chat.html convertForClient().
+		// Keep OTS chat percent-encoding expected by otsdaq-utilities-web WebGUI/html/Chat.html convertForClient().
 		replaceAll(user, "&", "%26");
 		replaceAll(user, "<", "%3C");
 		replaceAll(user, ">", "%3E");
