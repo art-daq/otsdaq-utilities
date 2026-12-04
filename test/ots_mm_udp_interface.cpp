@@ -678,7 +678,7 @@ std::string ots_mm_udp_interface::getFrontendList()
 			retStr += ';';
 		retStr += fields[3];  //append FE UID
 		                      // __COUTV__(retStr);
-	}                         //end primary loop
+	}  //end primary loop
 
 	return retStr;
 }  //end getFrontendList()
@@ -1933,9 +1933,7 @@ struct ActiveSequenceChainGuard
 	ActiveSequenceChainGuard(std::vector<std::string>& chain,
 	                         const std::string&        sequenceName)
 	    : chain_(chain)
-	{
-		chain_.push_back(sequenceName);
-	}
+	{ chain_.push_back(sequenceName); }
 	~ActiveSequenceChainGuard() { chain_.pop_back(); }
 };
 
@@ -2031,6 +2029,19 @@ void ots_mm_udp_interface::resolveMacroSignature(const std::string&        feCla
 				std::vector<std::string> candidateOutputs(
 				    xmlFields.begin() + outputCountIndex + 1,
 				    xmlFields.begin() + outputCountIndex + 1 + outputCount);
+
+				// the FE Macro info carries the argument names URI-encoded (see
+				// FEVInterfacesManager::getFEMacrosString); return them decoded, like
+				// getCommandInputName/getCommandOutputName do, so callers that
+				// encode them for sending (and compare them with saved names)
+				// do not encode twice. A name with a space or symbol, e.g.
+				// "Pause Slow Controls (Default = false)", otherwise failed on the FE
+				// with "mismatch in a name of an input argument".
+				for(auto& name : candidateInputs)
+					name = decodeURIComponent(name);
+				for(auto& name : candidateOutputs)
+					name = decodeURIComponent(name);
+
 				std::string targetDescription =
 				    candidateUID + " (" + candidateClass + ")";
 

@@ -91,6 +91,7 @@ SubsystemLaunch.create = function() {
 	//		'public' member functions: -------
 	//	this.handleSubsystemActionSelect(el, subsystemIndex)
 	//	this.handleSystemConfigAliasSelect(value)
+	//	this.handleSystemConfigAliasChange(value)
 	//	this.handleSubsystemConfigAliasSelect(value, subsystemIndex)
 	//	this.getSubsystemConfigAliasSelectInfo(subsystemIndex)
 	//	this.bootSubsystem(subsystemIndex)
@@ -124,10 +125,12 @@ SubsystemLaunch.create = function() {
 	var _fsmNameArr;
 	var _getStatusTimer = 0;
 	var _statusRequestNonce = 0; //increments to invalidate stale async status callbacks
+	var _configAliasChangePending = false; //true while a system config alias change by this user is being sent to the Gateway
 	var _getAutoInitCount = 2; // allow 2 auto inits to happen before giving up
 
 	var _dotDotDot = "..."; //to add growing ... feedback to user
 	var _settlingAfterRestart = 0;
+	var _nameColumnMinWidth = 0;
 
 	// Track the iframe document's scrollTop continuously so it can be restored after
 	// the Desktop framework resizes the iframe (which collapses scrollHeight to
@@ -568,7 +571,7 @@ SubsystemLaunch.create = function() {
 				{
 					str += "Configure Alias:<br>";
 					str += "<select id='systemConfigAliasSelect' style='padding: 4px; font-size: 14px;' "+
-						"onchange='SubsystemLaunch.launcher.handleSystemConfigAliasSelect(this.value);'>";
+						"onchange='SubsystemLaunch.launcher.handleSystemConfigAliasChange(this.value);'>";
 					if (SubsystemLaunch.system.systemAliases.length == 0) {
 						str += "<option ></option>"; //empty option to start
 						Debug.warn("No System Configure Aliases were found. " +
@@ -872,7 +875,8 @@ SubsystemLaunch.create = function() {
 									SubsystemLaunch.subsystems[s].name + "&apos;' >";
 							}
 							str += "<div id='subsystem_" + s + "_name_container'>";
-							str += SubsystemLaunch.subsystems[s].name + " at " + SubsystemLaunch.subsystems[s].url;
+							str += SubsystemLaunch.subsystems[s].name + " at " +
+								(SubsystemLaunch.subsystems[s]._resolvedHostname || SubsystemLaunch.subsystems[s].url);
 							str += "</div>";
 							if(addLandingPage)
 								str += "</a>";
@@ -1035,6 +1039,7 @@ SubsystemLaunch.create = function() {
 		sdiv.style.display = "block";
 
 		//size the Detail column's scroll wrap so the table width matches the status box width (both modes)
+		_ratchetNameColumnWidth();
 		_recomputeDetailScrollWidths();
 
 		//check if need extra new line at top to avoid FSM select
@@ -1080,6 +1085,39 @@ SubsystemLaunch.create = function() {
 		for (const id in _detailScrollPositions) {
 			const el = document.getElementById(id);
 			if (el) el.scrollLeft = _detailScrollPositions[id];
+		}
+	}
+
+	//=====================================================================================
+	//_ratchetNameColumnWidth ~~
+	//	Measure the natural width of each name cell; if any exceeds the tracked
+	//	minimum, bump to new max + 30 px padding and apply.  Width only grows,
+	//	never shrinks, so the column stays stable during reboots and startup.
+	function _ratchetNameColumnWidth() {
+		var widest = 0;
+		for(var subsystemIndex = 0; subsystemIndex < SubsystemLaunch.subsystems.length; ++subsystemIndex) {
+			var nameContainer = document.getElementById("subsystem_" + subsystemIndex + "_name_container");
+			if(nameContainer) {
+				nameContainer.style.width = "min-content";
+				nameContainer.style.whiteSpace = "nowrap";
+				var naturalWidth = nameContainer.offsetWidth;
+				nameContainer.style.width = "";
+				nameContainer.style.whiteSpace = "";
+				if(naturalWidth > widest)
+					widest = naturalWidth;
+			}
+		}
+		if(widest > 0) {
+			var paddedWidth = widest + 30;
+			if(paddedWidth > _nameColumnMinWidth)
+				_nameColumnMinWidth = paddedWidth;
+		}
+		if(_nameColumnMinWidth > 0) {
+			for(var subsystemIndex = 0; subsystemIndex < SubsystemLaunch.subsystems.length; ++subsystemIndex) {
+				var nameCell = document.getElementById("subsystem_" + subsystemIndex + "_name");
+				if(nameCell)
+					nameCell.style.minWidth = _nameColumnMinWidth + "px";
+			}
 		}
 	}
 
@@ -1356,6 +1394,27 @@ SubsystemLaunch.create = function() {
 					return;
 				}
 			} //end system-wide run type ----------
+
+			//system-wide selected config alias for this run type (follow a change made by the user
+			//	with the lock, here or in State Machine, or made by a Configure) ----------
+			{
+				var sharedConfigAlias = DesktopContent.getXMLValue(req, "selectedConfigAlias");
+				var configAliasSelectElement = document.getElementById("systemConfigAliasSelect");
+				//only follow a value that is a valid alias for this run type
+				var sharedConfigAliasIsValid = false;
+				for(var aliasIndex = 0; sharedConfigAlias && SubsystemLaunch.system.systemAliases &&
+					aliasIndex < SubsystemLaunch.system.systemAliases.length; ++aliasIndex)
+					if(SubsystemLaunch.system.systemAliases[aliasIndex].name == sharedConfigAlias)
+						sharedConfigAliasIsValid = true;
+
+				if(!_configAliasChangePending && configAliasSelectElement && sharedConfigAliasIsValid &&
+					sharedConfigAlias != SubsystemLaunch.system.selectedSystemAlias) {
+					Debug.log("Config alias was changed system-wide to '" + sharedConfigAlias +
+						"' (was '" + SubsystemLaunch.system.selectedSystemAlias + "').", Debug.INFO_PRIORITY);
+					configAliasSelectElement.value = sharedConfigAlias;
+					SubsystemLaunch.launcher.handleSystemConfigAliasSelect(sharedConfigAlias);
+				}
+			} //end system-wide selected config alias ----------
 
 			//system state ------------------------
 			{
@@ -1672,6 +1731,7 @@ SubsystemLaunch.create = function() {
 		} //end subsystem update loop
 
 		//keep detail scroll widths in sync with any column-width changes (console counts, subsystem names)
+		_ratchetNameColumnWidth();
 		_recomputeDetailScrollWidths();
 
 		if (_settlingAfterRestart > 0 && --_settlingAfterRestart == 0)
@@ -1783,8 +1843,11 @@ SubsystemLaunch.create = function() {
 
 				for (var s = 0; s < SubsystemLaunch.subsystems.length; ++s) {
 					let ipFound = false;
-					if (SubsystemLaunch.subsystems[s].status == SubsystemLaunch.SUBSYSTEM_STATUS_UNKOWN) //inactive subsystem/between states
-						document.getElementById("subsystem_" + s + "_name_container").textContent = SubsystemLaunch.subsystems[s].name + " at " + SubsystemLaunch.subsystems[s].url;
+					if (SubsystemLaunch.subsystems[s].status == SubsystemLaunch.SUBSYSTEM_STATUS_UNKOWN) { //inactive subsystem/between states
+						document.getElementById("subsystem_" + s + "_name_container").textContent =
+							SubsystemLaunch.subsystems[s].name + " at " +
+							(SubsystemLaunch.subsystems[s]._resolvedHostname || SubsystemLaunch.subsystems[s].url);
+					}
 					else {
 						for (let i = 0; i < ips.length; i++) {
 							const currentIp = ips[i].getAttribute("value");
@@ -1799,12 +1862,16 @@ SubsystemLaunch.create = function() {
 						if (!ipFound) {
 							if (!_settlingAfterRestart)
 								Debug.warn("Hostname for subsystem at " + SubsystemLaunch.subsystems[s].url + " was not found!");
-							document.getElementById("subsystem_" + s + "_name_container").textContent = SubsystemLaunch.subsystems[s].name + " at " + SubsystemLaunch.subsystems[s].url;
+							document.getElementById("subsystem_" + s + "_name_container").textContent =
+								SubsystemLaunch.subsystems[s].name + " at " +
+								(SubsystemLaunch.subsystems[s]._resolvedHostname || SubsystemLaunch.subsystems[s].url);
 							return;
 						}
+						SubsystemLaunch.subsystems[s]._resolvedHostname = hostname;
 						document.getElementById("subsystem_" + s + "_name_container").textContent = SubsystemLaunch.subsystems[s].name + " at " + hostname;
 					}
 				}
+				_ratchetNameColumnWidth();
 			},
 			0 /*reqParam*/,
 			0 /*progressHandler*/,
@@ -1920,28 +1987,35 @@ SubsystemLaunch.create = function() {
 	function handleFSMSelectionSubsystem(selectedValue) {
 		Debug.log("handleFSMSelectionSubsystem()",selectedValue)
 		if (selectedValue) {
-			// Set the fsmName and reload the page with the selected FSM
-			_fsmName = selectedValue;
-
-			//assume this toggle is caused by user
-			//save system-wide so all users' Subsystem Launch pages follow this selection
-			DesktopContent.XMLHttpRequest("Request?RequestType=subsystemLaunchRunType" +
-				"&set=1" +
-				"&runType=" + _fsmName,
+			//save system-wide so all users' Subsystem Launch and State Machine pages follow this selection
+			//	(only the user with the lock may change it; if refused, go back to the shared value)
+			let previousFsmName = _fsmName;
+			DesktopContent.XMLHttpRequest("Request?RequestType=setSubsystemLaunchRunType" +
+				"&runType=" + encodeURIComponent(selectedValue),
 				"",
 				function (req, reqParam, errStr) {
 					let err = errStr || (req ? DesktopContent.getXMLValue(req, "Error") : "");
-					if(err) //e.g. older Gateway without system-wide run type support
-						Debug.log("Could not save system-wide run type at Gateway: " + err);
+					if(err)
+					{
+						Debug.log("The run type was not changed to '" + selectedValue +
+							"'. Only the user with the lock can change the run type for all users.\n\n" +
+							err, Debug.HIGH_PRIORITY);
+						let selectElement = document.getElementById("fsm-dropdown");
+						if(selectElement)
+							selectElement.value = previousFsmName;
+						return;
+					}
+
+					_fsmName = DesktopContent.getXMLValue(req, "subsystemLaunchRunType") || selectedValue;
+
+					//re-init for fsmName change
+					init();
 				} /*returnHandler*/,
 				0 /*reqParam*/,
 				0 /*progressHandler*/,
 				true /*callHandlerOnErr*/,
 				true /*doNotShowLoadingOverlay*/,
 				true /*targetGatewaySupervisor*/);
-
-			//re-init for fsmName change
-			init();
 		}
 	} //end handleFSMSelectionSubsystem()
 
@@ -1973,6 +2047,44 @@ SubsystemLaunch.create = function() {
 		); //end setRemoteSubsystemFsmControl request
 
 	}	//end handleSubsystemConfigAliasSelect()
+
+	//=====================================================================================
+	//handleSystemConfigAliasChange ~~
+	// Handles a user change of the system config alias dropdown:
+	//	save system-wide so all users' Subsystem Launch and State Machine pages follow this selection
+	//	(only the user with the lock may change it; if refused, go back to the shared value)
+	this.handleSystemConfigAliasChange = function (value) {
+		Debug.log("handleSystemConfigAliasChange()", value);
+		if(!value) return;
+
+		let previousConfigAlias = SubsystemLaunch.system.selectedSystemAlias;
+		_configAliasChangePending = true;
+		DesktopContent.XMLHttpRequest("Request?RequestType=setSelectedConfigAlias" +
+				"&fsmName=" + _fsmName +
+				"&configAlias=" + encodeURIComponent(value),
+				"",
+			function (req, reqParam, errStr) {
+					_configAliasChangePending = false;
+					let err = errStr || (req ? DesktopContent.getXMLValue(req, "Error") : "");
+					if(err)
+					{
+						Debug.log("The config alias was not changed to '" + value +
+							"'. Only the user with the lock can change the config alias for all users.\n\n" +
+							err, Debug.HIGH_PRIORITY);
+						let selectElement = document.getElementById("systemConfigAliasSelect");
+						if(selectElement)
+							selectElement.value = previousConfigAlias;
+						return;
+					}
+
+					SubsystemLaunch.launcher.handleSystemConfigAliasSelect(value);
+				} /*returnHandler*/,
+				0 /*reqParam*/,
+				0 /*progressHandler*/,
+				true /*callHandlerOnErr*/,
+				true /*doNotShowLoadingOverlay*/,
+				true /*targetGatewaySupervisor*/);
+	}	//end handleSystemConfigAliasChange()
 
 	//=====================================================================================
 	this.handleSystemConfigAliasSelect = function (value) {
@@ -3538,6 +3650,13 @@ SubsystemLaunch.create = function() {
 SubsystemLaunch.initSubsystemRecords = function (returnHandler) {
 	Debug.log("SubsystemLaunch.initSubsystemRecords()");
 
+	//keep resolved hostnames across reloads so the name column text does not revert to the raw url
+	var previousResolvedHostnames = {};
+	for (var s = 0; s < SubsystemLaunch.subsystems.length; ++s)
+		if (SubsystemLaunch.subsystems[s]._resolvedHostname)
+			previousResolvedHostnames[SubsystemLaunch.subsystems[s].name + " at " + SubsystemLaunch.subsystems[s].url] =
+				SubsystemLaunch.subsystems[s]._resolvedHostname;
+
 	SubsystemLaunch.subsystems = []; //clear
 	DesktopContent.XMLHttpRequest("Request?RequestType=getRemoteSubsystems" +
 		"&fsmName=" + SubsystemLaunch.launcher.getFsmName()
@@ -3566,6 +3685,11 @@ SubsystemLaunch.initSubsystemRecords = function (returnHandler) {
 
 					//force fsmInclude to bool
 					SubsystemLaunch.subsystems[j].fsmIncluded |= 0;
+
+					var previousResolvedHostname = previousResolvedHostnames[
+						SubsystemLaunch.subsystems[j].name + " at " + SubsystemLaunch.subsystems[j].url];
+					if (previousResolvedHostname)
+						SubsystemLaunch.subsystems[j]._resolvedHostname = previousResolvedHostname;
 
 				} //end subsystem loop
 

@@ -638,7 +638,7 @@
 					var traces = widget.getElementsByTagName("traces")[0];
 					if (traces !== undefined)
 					{
-						var trace = xml.getElementsByTagName("trace");
+						var trace = traces.getElementsByTagName("trace");
 						for(j=0; j<trace.length; ++j)
 						{
 							var y_pv = trace[j].getElementsByTagName("y_pv")[0];
@@ -686,6 +686,26 @@
 				if (link_to_page !== undefined) widgetObject.attributes["link_to_page"] = link_to_page.innerHTML;
 				if (trace_type !== undefined) widgetObject.attributes["trace_type"] = trace_type.innerHTML;
 				if (trace_mode !== undefined) widgetObject.attributes["trace_mode"] = trace_mode.innerHTML;
+
+				//keep every other attribute the page saved (the save writes all of widgetObject.attributes as tags)
+				var structuralTagNames = ["name", "x", "y", "width", "height", "pv_name", "y_pv", "traces", "trace",
+					"tabs", "tabledata", "table_xSize", "table_ySize", "tabBodyID"];
+				var attributeSourceElements = [widget];
+				if (type == WIDGET_TYPE_CHART && widget.getElementsByTagName("trace")[0] !== undefined)
+					attributeSourceElements.push(widget.getElementsByTagName("trace")[0]); //charts save attributes inside each trace
+				for (var sourceIndex = 0; sourceIndex < attributeSourceElements.length; ++sourceIndex)
+				{
+					var childElements = attributeSourceElements[sourceIndex].children;
+					for (var childIndex = 0; childIndex < childElements.length; ++childIndex)
+					{
+						var attributeName = childElements[childIndex].tagName;
+						if (structuralTagNames.indexOf(attributeName) !== -1 ||
+							childElements[childIndex].childElementCount > 0 ||
+							widgetObject.attributes[attributeName] !== undefined)
+							continue;
+						widgetObject.attributes[attributeName] = childElements[childIndex].innerHTML;
+					}
+				}
 
 				console.log("Drawing and creating widget",i,widgetObject);
 
@@ -4158,7 +4178,16 @@
 			//=====================================================================================
 			function handleKeys(e,isKeyDown)
 			{
-				if (targetElement_==undefined) return;
+				if (targetElement_==undefined)
+				{
+					//paste works with no widget selected (after a cut nothing is selected)
+					if(e.shiftKey && !isKeyDown && e.keyCode == 86)
+					{
+						console.log("paste widget");
+						pasteWidget();
+					}
+					return;
+				}
 				var id;
 
 				if(e.shiftKey)
@@ -4401,22 +4430,71 @@
 
 
 			//=====================================================================================
-			function cutWidget(widgetCover)
+			function cutWidget(widgetElement)
 			{
-				var id = widgetCover.id.substring(0, widgetCover.id.indexOf("-cover"));
-				console.log(id);
-				delete page_.widgets[id].el
-				cutWidget_ = page_.widgets[id];
-				console.log("here");
-				console.log(widgetCover);
-				console.log(page_.widgets[widgetCover.parentNode.getElementsByTagName("iframe")[0].id].el);
-				console.log(widgetCover.id);
+				//widgetElement is the widget iframe (targetElement_), id "widget-<id>"
+				if(!widgetElement)
+				{
+					Debug.log("Ignoring cutWidget() with no target element");
+					return;
+				}
+
+				var id = widgetElement.id.split('-')[1]|0;
+				if(!page_.widgets[id])
+				{
+					Debug.log("Ignoring cutWidget() with unknown widget id " + id);
+					return;
+				}
+
+				//keep a copy of the widget settings (not the iframe) for pasteWidget()
+				var cutSource = page_.widgets[id];
+				cutWidget_ = {
+					type: cutSource.type,
+					x: cutSource.x,
+					y: cutSource.y,
+					w: cutSource.w,
+					h: cutSource.h,
+					attributes: JSON.parse(JSON.stringify(cutSource.attributes || {})),
+					pvList: JSON.parse(JSON.stringify(cutSource.pvList || {}))
+				};
 				cutWidgetId_ = id;
-				delete page_.widgets[id];
-				mainBlock_.el.removeChild(widgetCover.parentNode);
+
+				targetElement_ = widgetElement;
+				deleteWidget();  //uses targetElement_
+			} //end cutWidget()
+
+
+			//=====================================================================================
+			function pasteWidget()
+			{
+				if(!cutWidget_)
+				{
+					Debug.log("Ignoring pasteWidget() with nothing cut");
+					return;
+				}
+
+				//find an unused widget id
+				var id = Object.keys(page_.widgets).length;
+				while(page_.widgets[id] !== undefined)
+					++id;
+
+				drawWidget(
+						id,
+						cutWidget_.type,
+						toPageXCoordinate(cutWidget_.x),
+						toPageYCoordinate(cutWidget_.y),
+						toPageXCoordinate(cutWidget_.w),
+						toPageYCoordinate(cutWidget_.h)
+						);
+
+				if(page_.widgets[id])
+				{
+					page_.widgets[id].attributes = JSON.parse(JSON.stringify(cutWidget_.attributes));
+					page_.widgets[id].pvList = JSON.parse(JSON.stringify(cutWidget_.pvList));
+				}
 
 				toggleContextMenuOff();
-			} //end cutWidget()
+			} //end pasteWidget()
 
 
 			//=====================================================================================
