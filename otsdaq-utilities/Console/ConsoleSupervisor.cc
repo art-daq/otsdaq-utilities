@@ -275,15 +275,21 @@ try
 				i = 200;  // mark so things are good for all time. (this indicates things
 				          // are configured to be sent here)
 
-				__COUT_INFO__ << "INFO messages look like this and mean 'something "
-				                 "occurred you should know about.'"
-				              << __E__;
-				__COUT_WARN__ << "WARNING messages look like this and mean 'something "
-				                 "suboptimal occurred and could be fixed.'"
-				              << __E__;
-				__COUT_ERR__ << "ERROR messages look like this and mean 'something wrong "
-				                "occurred and should be fixed.'"
-				             << __E__;
+				// Example messages, with their own category "ConsoleExample" so that they
+				//	can be left out elsewhere (e.g. they are not published to Kafka,
+				//	see MessageFacilityTable)
+				TLOG(TLVL_INFO, "ConsoleExample")
+				    << "INFO messages look like this and mean 'something "
+				       "occurred you should know about.'"
+				    << __E__;
+				TLOG(TLVL_WARNING, "ConsoleExample")
+				    << "WARNING messages look like this and mean 'something "
+				       "suboptimal occurred and could be fixed.'"
+				    << __E__;
+				TLOG(TLVL_ERROR, "ConsoleExample")
+				    << "ERROR messages look like this and mean 'something wrong "
+				       "occurred and should be fixed.'"
+				    << __E__;
 
 				//				//to debug special packets
 				//				__SS__ << "???";
