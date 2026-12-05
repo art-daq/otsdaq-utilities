@@ -3,13 +3,16 @@
 #include "otsdaq/CgiDataUtilities/CgiDataUtilities.h"
 #include "otsdaq/Macros/CoutMacros.h"
 #include "otsdaq/MessageFacility/MessageFacility.h"
+#include "otsdaq/MessageFacility/OtsKafkaPublisher.h"
 #include "otsdaq/NetworkUtilities/ReceiverSocket.h"
 #include "otsdaq/XmlUtilities/HttpXmlDocument.h"
 
 #include <dirent.h>    //for DIR
 #include <sys/stat.h>  //for mkdir
+#include <cstdlib>  //for getenv
 #include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <thread>  //for std::thread
 
@@ -1069,7 +1072,7 @@ void ConsoleSupervisor::forceSupervisorPropertyValues()
 {
 	CorePropertySupervisorBase::setSupervisorProperty(
 	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.AutomatedRequestTypes,
-	    "GetConsoleMsgs");
+	    "GetConsoleMsgs | GetKafkaRecords");
 }  // end forceSupervisorPropertyValues()
 
 //==============================================================================
@@ -1085,6 +1088,7 @@ void ConsoleSupervisor::request(const std::string&               requestType,
 
 	// Commands:
 	// GetConsoleMsgs
+	// GetKafkaRecords
 	// PrependHistoricMessages
 	// SaveUserPreferences
 	// LoadUserPreferences
@@ -1121,6 +1125,69 @@ void ConsoleSupervisor::request(const std::string&               requestType,
 		//		__SUP_COUT__ << "lastUpdateCount=" << lastUpdateCount << __E__;
 
 		insertMessageRefresh(&xmlOut, lastUpdateCount);
+	}
+	else if(requestType == "GetKafkaRecords")
+	{
+		// For the Kafka Viewer page (KafkaViewer.html): returns, as (URI encoded) JSON,
+		//	the most recent records of one ots Kafka topic, and the summary of all topics.
+		//	The reading (see OtsKafkaReader.h) and this request follow the Alarms page
+		//	of the Slow Controls Dashboard, written by Antonio Gioiosa.
+		//
+		// parameters:
+		//		topic		:= Kafka topic name, e.g. OtsError
+		//		filter		:= text to search for in the record
+		//		subsystem	:= if not empty, only records of this subsystem
+		//		area		:= if not empty, only records of this area (ots folder)
+		//		maxRows		:= maximum number of records to return
+
+		// The brokers and topic names are the ones this ots publishes to (KafkaPublisherTable),
+		//	plus the topics in environment variable OTS_KAFKA_VIEWER_TOPICS (comma-separated,
+		//	default is "OtsAgents"), for other writers that follow the same record format.
+		const OtsKafkaPublisher&                 publisher = OtsKafkaPublisher::getInstance();
+		std::vector<OtsKafkaReader::TopicInfo_t> topics(
+		    {{publisher.getTopicName(OtsKafkaPublisher::Topic::ERROR), "Errors"},
+		     {publisher.getTopicName(OtsKafkaPublisher::Topic::ACTIONS), "Actions"},
+		     {publisher.getTopicName(OtsKafkaPublisher::Topic::SYSTEM), "System Messages"},
+		     {publisher.getTopicName(OtsKafkaPublisher::Topic::CONSOLE), "Console"}});
+		{
+			const char*        env = getenv("OTS_KAFKA_VIEWER_TOPICS");
+			std::istringstream extraTopics(env ? env : "OtsAgents");
+			std::string        topic;
+			while(std::getline(extraTopics, topic, ','))
+			{
+				StringMacros::trim(topic);
+				if(topic != "")
+					topics.push_back({topic, topic == "OtsAgents" ? "Agents" : topic});
+			}
+		}
+		kafkaReader_.start(publisher.getBrokers(), topics);  // does nothing if already started
+
+		size_t maxRows = CgiDataUtilities::getOrPostDataAsInt(cgiIn, "maxRows");
+		if(maxRows < 1 || maxRows > 10000)
+			maxRows = 200;
+
+		// instance fields of this ots, so that the page can offer to show only its own records
+		std::string thisSubsystem, thisArea;
+		for(const auto& field : publisher.getInstanceFields())
+			if(field.first == "subsystem")
+				thisSubsystem = field.second;
+			else if(field.first == "area")
+				thisArea = field.second;
+		xmlOut.addTextElementToData("thisSubsystem", thisSubsystem);
+		xmlOut.addTextElementToData("thisArea", thisArea);
+
+		xmlOut.addTextElementToData(
+		    "JSON",
+		    StringMacros::encodeURIComponent(kafkaReader_.getRecordsJSON(
+		        StringMacros::decodeURIComponent(
+		            CgiDataUtilities::getOrPostData(cgiIn, "topic")),
+		        StringMacros::decodeURIComponent(
+		            CgiDataUtilities::getOrPostData(cgiIn, "filter")),
+		        StringMacros::decodeURIComponent(
+		            CgiDataUtilities::getOrPostData(cgiIn, "subsystem")),
+		        StringMacros::decodeURIComponent(
+		            CgiDataUtilities::getOrPostData(cgiIn, "area")),
+		        maxRows)));
 	}
 	else if(requestType == "PrependHistoricMessages")
 	{
