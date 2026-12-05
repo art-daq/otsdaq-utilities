@@ -979,7 +979,7 @@ void ECLSupervisor::refreshLogbook(time_t              date,
 				xmlOut->addTextElementToParent(XML_LOGBOOK_ENTRY_TEXT, text, entryParent);
 				xmlOut->addTextElementToParent(
 				    XML_LOGBOOK_ENTRY_SUBJECT,
-				    category + " - entry #" + id + " - " + subject,
+				    category + " - entry #" + id + (subject.size() ? " - " + subject : ""),  //ECL entries usually have no subject
 				    entryParent);
 			}
 
