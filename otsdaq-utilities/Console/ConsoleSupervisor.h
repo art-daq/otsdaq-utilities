@@ -1,6 +1,7 @@
 #ifndef _ots_ConsoleSupervisor_h_
 #define _ots_ConsoleSupervisor_h_
 
+#include "otsdaq-utilities/Console/OtsKafkaReader.h"
 #include "otsdaq/CoreSupervisors/CoreSupervisorBase.h"
 
 #include <regex>
@@ -406,6 +407,9 @@ class ConsoleSupervisor : public CoreSupervisorBase
 	std::string 	lastErrorMessage_, lastWarnMessage_, lastInfoMessage_, firstErrorMessage_, firstWarnMessage_, firstInfoMessage_;
 	time_t			lastErrorMessageTime_ = 0, lastWarnMessageTime_ = 0, lastInfoMessageTime_ = 0, firstErrorMessageTime_ = 0, firstWarnMessageTime_ = 0, firstInfoMessageTime_ = 0;
 	time_t			lastTriggeredSystemMessageTime_ = 0;
+
+	///for the Kafka Viewer page (KafkaViewer.html), see GetKafkaRecords request:
+	OtsKafkaReader	kafkaReader_;
 };
 
 // clang-format on
