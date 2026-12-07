@@ -140,7 +140,7 @@ def sendToSlack(user: str, message: str) -> None:
 
     if message is None:
         message = ""
-    # Decode OTS WebGUI Chat percent-encoding (see WebGUI/html/Chat.html convertForServer()).
+    # Decode OTS WebGUI Chat percent-encoding (see otsdaq-utilities-web WebGUI/html/Chat.html convertForServer()).
     message = (
         message.replace("%0A%0D", "\n")
         .replace("%20%20", "  ")
