@@ -9,7 +9,7 @@
 
 #include <dirent.h>    //for DIR
 #include <sys/stat.h>  //for mkdir
-#include <cstdlib>  //for getenv
+#include <cstdlib>     //for getenv
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -1149,11 +1149,12 @@ void ConsoleSupervisor::request(const std::string&               requestType,
 		// The brokers and topic names are the ones this ots publishes to (KafkaPublisherTable),
 		//	plus the topics in environment variable OTS_KAFKA_VIEWER_TOPICS (comma-separated,
 		//	default is "OtsAgents"), for other writers that follow the same record format.
-		const OtsKafkaPublisher&                 publisher = OtsKafkaPublisher::getInstance();
+		const OtsKafkaPublisher& publisher = OtsKafkaPublisher::getInstance();
 		std::vector<OtsKafkaReader::TopicInfo_t> topics(
 		    {{publisher.getTopicName(OtsKafkaPublisher::Topic::ERROR), "Errors"},
 		     {publisher.getTopicName(OtsKafkaPublisher::Topic::ACTIONS), "Actions"},
-		     {publisher.getTopicName(OtsKafkaPublisher::Topic::SYSTEM), "System Messages"},
+		     {publisher.getTopicName(OtsKafkaPublisher::Topic::SYSTEM),
+		      "System Messages"},
 		     {publisher.getTopicName(OtsKafkaPublisher::Topic::CONSOLE), "Console"}});
 		{
 			const char*        env = getenv("OTS_KAFKA_VIEWER_TOPICS");
@@ -1166,7 +1167,8 @@ void ConsoleSupervisor::request(const std::string&               requestType,
 					topics.push_back({topic, topic == "OtsAgents" ? "Agents" : topic});
 			}
 		}
-		kafkaReader_.start(publisher.getBrokers(), topics);  // does nothing if already started
+		kafkaReader_.start(publisher.getBrokers(),
+		                   topics);  // does nothing if already started
 
 		size_t maxRows = CgiDataUtilities::getOrPostDataAsInt(cgiIn, "maxRows");
 		if(maxRows < 1 || maxRows > 10000)
