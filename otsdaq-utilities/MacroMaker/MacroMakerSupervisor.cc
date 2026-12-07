@@ -812,7 +812,7 @@ void MacroMakerSupervisor::RemoteControlWorkLoop(MacroMakerSupervisor* theSuperv
 					std::string publicFullPath = (std::string)MACROS_SEQUENCE_PATH +
 					                             WebUsers::DEFAULT_ADMIN_USERNAME + "/" +
 					                             fixedName + ".dat";
-					std::string   fullPath;
+					std::string fullPath;
 					std::ifstream readFile;
 
 					if(isPublic)
@@ -1340,13 +1340,13 @@ void MacroMakerSupervisor::handleRequest(const std::string                Comman
 		getFEMacroList(xmldoc, userInfo.username_);
 	}
 	else if(Command == "runFEMacro")  // called by FE Macro Test returns FE Macros and
-	                                  // Macro Maker Macros
+		                              // Macro Maker Macros
 		runFEMacro(xmldoc, cgi, userInfo);
 	else if(Command == "loadFEHistory")  // called by FE Macro Test and returns FE Macros
-	                                     // and Macro Maker Macros
+		                                 // and Macro Maker Macros
 		loadFEHistory(xmldoc, userInfo.username_);
 	else if(Command == "clearFEHistory")  // called by FE Macro Test returns FE Macros and
-	                                      // Macro Maker Macros
+		                                  // Macro Maker Macros
 		clearFEHistory(userInfo.username_);
 	else if(Command == "loadFEMacroSequences")
 		loadFEMacroSequences(xmldoc, userInfo.username_);
@@ -1503,7 +1503,7 @@ try
 					__COUTV__(StringMacros::mapToString(overrideTables));
 				}
 			}  //end handle common override list
-		}      // end Assemble Subsystem Common Table List ----------------
+		}  // end Assemble Subsystem Common Table List ----------------
 
 		ConfigurationManager cfgMgr;
 		cfgMgr.loadTableGroup(groupName,
@@ -2188,7 +2188,7 @@ void MacroMakerSupervisor::loadMacro(const std::string& macroName,
 
 		if(macroString != "")
 			break;  // macro has been found!
-	}               // end load from path loop
+	}  // end load from path loop
 
 	if(macroString == "")
 	{
@@ -3542,7 +3542,7 @@ void MacroMakerSupervisor::createCode(std::ostream&                   out,
 			out << " /*address*/,";
 
 			if(dataIsVariable)  // read or write can have variable data, sink or source
-			                    // respectively
+				                // respectively
 				out << oneCommand[3] << " /*data*/";
 			else if(oneCommand[1][0] == 'w')  // literal hex data
 				out << "0x" << oneCommand[3] << " /*data*/";
@@ -4045,7 +4045,7 @@ try
 			sleepTime *= 5;  //50ms, 250ms
 			usleep(sleepTime);
 		}
-	}                      //end wait loop
+	}  //end wait loop
 	if(!group->allDone())  //not all done - go async
 	{
 		xmldoc.addNumberElementToData("NotDoneID", group->groupID_);
@@ -4360,20 +4360,20 @@ void MacroMakerSupervisor::runFEMacro(HttpXmlDocument&   xmldoc,
 
 	time_t launchTime             = time(0);
 	auto   saveHistoryIfRequested = [&]() {
-        if(!saveToHistory)
-            return;
+		if(!saveToHistory)
+			return;
 
-        appendCommandToHistory(feClassSelected,
-                               feUIDSelected,
-                               macroType,
-                               macroName,
-                               inputArgs,
-                               outputArgs,
-                               saveOutputs,
-                               username,
-                               launchTime,
-                               time(0));
-        saveToHistory = false;
+		appendCommandToHistory(feClassSelected,
+		                       feUIDSelected,
+		                       macroType,
+		                       macroName,
+		                       inputArgs,
+		                       outputArgs,
+		                       saveOutputs,
+		                       username,
+		                       launchTime,
+		                       time(0));
+		saveToHistory = false;
 	};
 
 	std::set<std::string /*feUID*/> feUIDs;

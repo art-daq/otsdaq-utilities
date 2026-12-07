@@ -1360,8 +1360,8 @@ void LogbookSupervisor::hideLogbookEntry(const std::string& entryId,
 	std::string logDirPath = (std::string)LOGBOOK_PATH +
 	                         (std::string)LOGBOOK_LOGBOOKS_PATH +
 	                         (std::string)LOGBOOK_CATEGORY_DIR_PREFACE + activeCategory_;
-	std::string logPath = logDirPath + "/" + LOGBOOK_FILE_PREFACE + activeCategory_ +
-	                      "_" + (std::string)dayIndexStr + LOGBOOK_FILE_EXTENSION;
+	std::string logPath    = logDirPath + "/" + LOGBOOK_FILE_PREFACE + activeCategory_ +
+	                         "_" + (std::string)dayIndexStr + LOGBOOK_FILE_EXTENSION;
 
 	__COUT__ << "logPath=" << logPath << std::endl;
 
