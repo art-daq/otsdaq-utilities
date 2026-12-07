@@ -334,8 +334,8 @@ void SlowControlsDashboardSupervisor::forceSupervisorPropertyValues()
 {
 	CorePropertySupervisorBase::setSupervisorProperty(
 	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.AutomatedRequestTypes,
-	    "poll | getKafkaAlarms | getKafkaAlarmTree | getKafkaOtsErrors | "
-	    "getArchiveHistory | getKafkaAlarmHistory");
+	    "poll | getKafkaAlarms | getKafkaAlarmTree | getArchiveHistory | "
+	    "getKafkaAlarmHistory");
 
 	if(CorePropertySupervisorBase::isReadOnly())
 	{
@@ -344,7 +344,7 @@ void SlowControlsDashboardSupervisor::forceSupervisorPropertyValues()
 		        CorePropertySupervisorBase::SUPERVISOR_PROPERTIES
 		            .UserPermissionsThreshold,
 		        "*=0 | getPages=1 | loadPhoebusPage=1 | getList=1 | getPVSettings=1 | getPvArchiverData=1 | generateUID=1 | getUserPermissions=1 |\
-			 userActivityHeartbeat=1 | poll=1 | uid=1 | isUserAdmin=1 | getLastAlarmsData=1 | getAlarmsLogData=1 | getAlarmsCheck=1 | getPvData=1 | getKafkaAlarms=1 | getKafkaAlarmTree=1 | getKafkaOtsErrors=1 | getArchiveHistory=1 | getKafkaAlarmHistory=1 | getChannelCommandInfo=1 ");
+			 userActivityHeartbeat=1 | poll=1 | uid=1 | isUserAdmin=1 | getLastAlarmsData=1 | getAlarmsLogData=1 | getAlarmsCheck=1 | getPvData=1 | getKafkaAlarms=1 | getKafkaAlarmTree=1 | getArchiveHistory=1 | getKafkaAlarmHistory=1 | getChannelCommandInfo=1 ");
 
 		CorePropertySupervisorBase::
 		    setSupervisorProperty(  // allow no login on certain requests (i.e. standAloneMode pages)
@@ -368,8 +368,8 @@ void SlowControlsDashboardSupervisor::request(const std::string& requestType,
 	// Kafka and archive history requests are handled without failing when the plugin is busy
 	//	(the live values need the plugin lock, see GetKafkaAlarms)
 	if(requestType == "getKafkaAlarms" || requestType == "getKafkaAlarmTree" ||
-	   requestType == "getKafkaOtsErrors" || requestType == "getArchiveHistory" ||
-	   requestType == "getKafkaAlarmHistory" || requestType == "acknowledgeKafkaAlarms")
+	   requestType == "getArchiveHistory" || requestType == "getKafkaAlarmHistory" ||
+	   requestType == "acknowledgeKafkaAlarms")
 	{
 		try
 		{
@@ -389,8 +389,6 @@ void SlowControlsDashboardSupervisor::request(const std::string& requestType,
 			}
 			else if(requestType == "acknowledgeKafkaAlarms")
 				AcknowledgeKafkaAlarms(cgiIn, xmlOut, userInfo);
-			else if(requestType == "getKafkaOtsErrors")
-				GetKafkaOtsErrors(cgiIn, xmlOut);
 			else if(requestType == "getKafkaAlarmHistory")
 				GetKafkaAlarmHistory(cgiIn, xmlOut);
 			else
@@ -905,14 +903,12 @@ void SlowControlsDashboardSupervisor::GetKafkaAlarms(cgicc::Cgicc&    cgiIn,
 	std::unique_lock<std::mutex> pluginLock(pluginBusyMutex_, std::defer_lock);
 	for(int i = 0; i < 50 && !pluginLock.try_lock(); ++i)
 		usleep(10 * 1000);
-	const bool                                     pluginBusy = !pluginLock.owns_lock();
-	std::function<std::string(const std::string&)> liveFields =
-	    [this, pluginBusy](const std::string& pv) {
-		    if(pluginBusy)
-			    return std::string(
-			        "\"liveValue\":\"\",\"liveTime\":0,\"liveSeverity\":\"\","
-			        "\"liveState\":\"the controls plugin is busy (e.g., initializing)\"");
-		    return getLiveJSONFields(pv);
+	const bool pluginBusy = !pluginLock.owns_lock();
+	std::function<std::string(const std::string&, const std::string&, time_t)>
+	    liveFields = [this, pluginBusy](const std::string& pv,
+	                                    const std::string& textPv,
+	                                    time_t             alarmTime) {
+		    return getAlarmLiveJSONFields(pv, textPv, alarmTime, pluginBusy);
 	    };
 
 	xmlOut.addTextElementToData(
@@ -1056,14 +1052,12 @@ void SlowControlsDashboardSupervisor::GetKafkaAlarmTree(cgicc::Cgicc&    cgiIn,
 	std::unique_lock<std::mutex> pluginLock(pluginBusyMutex_, std::defer_lock);
 	for(int i = 0; i < 50 && !pluginLock.try_lock(); ++i)
 		usleep(10 * 1000);
-	const bool                                     pluginBusy = !pluginLock.owns_lock();
-	std::function<std::string(const std::string&)> liveFields =
-	    [this, pluginBusy](const std::string& pv) {
-		    if(pluginBusy)
-			    return std::string(
-			        "\"liveValue\":\"\",\"liveTime\":0,\"liveSeverity\":\"\","
-			        "\"liveState\":\"the controls plugin is busy (e.g., initializing)\"");
-		    return getLiveJSONFields(pv);
+	const bool pluginBusy = !pluginLock.owns_lock();
+	std::function<std::string(const std::string&, const std::string&, time_t)>
+	    liveFields = [this, pluginBusy](const std::string& pv,
+	                                    const std::string& textPv,
+	                                    time_t             alarmTime) {
+		    return getAlarmLiveJSONFields(pv, textPv, alarmTime, pluginBusy);
 	    };
 
 	xmlOut.addTextElementToData(
@@ -1081,28 +1075,6 @@ void SlowControlsDashboardSupervisor::GetKafkaAlarmTree(cgicc::Cgicc&    cgiIn,
 	        maxRows,
 	        liveFields)));
 }  // end GetKafkaAlarmTree()
-
-//==============================================================================
-/// GetKafkaOtsErrors
-///	Returns the most recent ots errors read from Kafka, as (URI encoded) JSON.
-///
-///	Parameters:
-///		filter		:= text to search for in the error record
-///		maxRows		:= maximum number of errors to return
-void SlowControlsDashboardSupervisor::GetKafkaOtsErrors(cgicc::Cgicc&    cgiIn,
-                                                        HttpXmlDocument& xmlOut)
-{
-	size_t maxRows = CgiDataUtilities::getOrPostDataAsInt(cgiIn, "maxRows");
-	if(maxRows < 1 || maxRows > 10000)
-		maxRows = 200;
-
-	xmlOut.addTextElementToData(
-	    "JSON",
-	    StringMacros::encodeURIComponent(kafkaAlarmReader_.getOtsErrorsJSON(
-	        StringMacros::decodeURIComponent(
-	            CgiDataUtilities::getOrPostData(cgiIn, "filter")),
-	        maxRows)));
-}  // end GetKafkaOtsErrors()
 
 //==============================================================================
 /// GetArchiveHistory
@@ -1142,7 +1114,8 @@ void SlowControlsDashboardSupervisor::GetArchiveHistory(cgicc::Cgicc&    cgiIn,
 /// 	from Kafka to the archiver database by the alarm logger), as (URI encoded) JSON.
 ///
 ///	Parameters:
-///		type		:= commands (e.g., acknowledge), states or configs
+///		type		:= commands (e.g., acknowledge), states, configs or texts (of the
+///						alarms, e.g. the ots errors)
 ///		filter		:= text to search for in the entries
 ///		maxRows		:= maximum number of entries to return
 void SlowControlsDashboardSupervisor::GetKafkaAlarmHistory(cgicc::Cgicc&    cgiIn,
@@ -1500,14 +1473,87 @@ void SlowControlsDashboardSupervisor::SetChannelValues(
 }  // end SetChannelValues()
 
 //==============================================================================
+/// getAlarmLiveJSONFields
+///	Returns JSON fields (no braces) with the live value of the pv of an alarm (see
+/// 	getLiveJSONFields) and, if the alarm has a text pv:
+///		textPv			:= the text pv
+///		liveText...		:= the live value of the text pv (liveTextValue, liveTextTime, ...)
+///		alarmText, alarmTextTime := the text written when the alarm was raised, from the
+///							history of the text pv (the alarm logger), if any
+///
+///	The text of an alarm does not change, so it is kept once found. If not found, it is
+/// 	looked for again (the alarm logger may not have written it yet) at most every
+/// 	ALARM_TEXT_RETRY_S, until ALARM_TEXT_WAIT_S after the alarm time.
+///
+///	Note: must be called with the plugin lock, if pluginBusy is false.
+std::string SlowControlsDashboardSupervisor::getAlarmLiveJSONFields(
+    const std::string& pv, const std::string& textPv, time_t alarmTime, bool pluginBusy)
+{
+	const time_t ALARM_TEXT_RETRY_S = 15, ALARM_TEXT_WAIT_S = 600;
+	const size_t MAX_ALARM_TEXTS = 2000;
+
+	auto busyFields = [](const std::string& prefix) {
+		return "\"" + prefix + "Value\":\"\",\"" + prefix + "Time\":0,\"" + prefix +
+		       "Severity\":\"\",\"" + prefix +
+		       "State\":\"the controls plugin is busy (e.g., initializing)\"";
+	};
+
+	std::string json = pluginBusy ? busyFields("live") : getLiveJSONFields(pv);
+	if(textPv.empty())
+		return json;
+
+	json += ",\"textPv\":\"" + StringMacros::escapeJSONStringEntities(textPv) + "\"," +
+	        (pluginBusy ? busyFields("liveText") : getLiveJSONFields(textPv, "liveText"));
+	if(alarmTime <= 0)
+		return json;
+
+	std::lock_guard<std::mutex> lock(alarmTextsMutex_);
+	if(alarmTexts_.size() > MAX_ALARM_TEXTS)
+		alarmTexts_.clear();  // old alarms, rarely
+	AlarmText_t& alarmText = alarmTexts_[std::make_pair(textPv, alarmTime)];
+	const time_t now       = time(0);
+	if(!alarmText.final && !pluginBusy && now - alarmText.checkedAt >= ALARM_TEXT_RETRY_S)
+	{
+		alarmText.checkedAt = now;
+		try
+		{
+			alarmText.final =
+			    KafkaAlarmReader::getAlarmTextFromHistoryJSON(
+			        interface_->getAlarmHistoryJSON(
+			            "alarmText", textPv + " " + std::to_string(alarmTime), 1),
+			        alarmText.text,
+			        alarmText.textTime) ||
+			    now - alarmTime > ALARM_TEXT_WAIT_S;
+		}
+		catch(...)
+		{
+			__SUP_COUT_WARN__ << "The text of the alarm of " << pv << " at " << alarmTime
+			                  << " could not be read from the history." << __E__;
+		}
+	}
+	if(alarmText.textTime)
+	{
+		std::string text = alarmText.text;
+		for(auto& c : text)  // control characters are illegal in JSON
+			if((unsigned char)c < 0x20 || c == 0x7f)
+				c = ' ';
+		json += ",\"alarmText\":\"" + StringMacros::escapeJSONStringEntities(text) +
+		        "\",\"alarmTextTime\":" + std::to_string(alarmText.textTime);
+	}
+	return json;
+}  // end getAlarmLiveJSONFields()
+
+//==============================================================================
 /// getLiveJSONFields
 ///	Returns JSON fields (no braces) liveValue, liveTime [s since epoch], liveSeverity,
 /// 	liveState with the current value of the channel in the controls plugin.
 ///	liveState is one of: connected, connecting (no value received so far), or the
 /// 	reason why there is no value.
+///	The field names start with prefix (default "live").
 ///
 ///	Note: must be called with the plugin lock.
-std::string SlowControlsDashboardSupervisor::getLiveJSONFields(const std::string& channel)
+std::string SlowControlsDashboardSupervisor::getLiveJSONFields(const std::string& channel,
+                                                               const std::string& prefix)
 {
 	// the alarm server pv names may have a protocol prefix
 	std::string name = channel;
@@ -1544,10 +1590,10 @@ std::string SlowControlsDashboardSupervisor::getLiveJSONFields(const std::string
 			if((unsigned char)c < 0x20 || c == 0x7f)
 				c = ' ';
 
-	return "\"liveValue\":\"" + StringMacros::escapeJSONStringEntities(value) +
-	       "\",\"liveTime\":" + valueTime + ",\"liveSeverity\":\"" +
-	       StringMacros::escapeJSONStringEntities(severity) + "\",\"liveState\":\"" +
-	       StringMacros::escapeJSONStringEntities(state) + "\"";
+	return "\"" + prefix + "Value\":\"" + StringMacros::escapeJSONStringEntities(value) +
+	       "\",\"" + prefix + "Time\":" + valueTime + ",\"" + prefix + "Severity\":\"" +
+	       StringMacros::escapeJSONStringEntities(severity) + "\",\"" + prefix +
+	       "State\":\"" + StringMacros::escapeJSONStringEntities(state) + "\"";
 }  // end getLiveJSONFields()
 
 //==============================================================================
