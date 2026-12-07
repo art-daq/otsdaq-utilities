@@ -9,11 +9,13 @@ if [ "$(uname -s)" = Darwin ] && [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
 	echo "UpdateOTS.sh needs bash 4 or newer; macOS has ${BASH_VERSION}. Run: brew install bash"
 	exit 1
 fi
-# Allowed branches for specific repositories
+# Allowed branches for specific repositories (several allowed branches are separated by spaces)
 declare -A ALLOWED_BRANCHES
-# Example: ALLOWED_BRANCHES["artdaq-spack"]="artdaq/Spack0.28"
-ALLOWED_BRANCHES["artdaq-spack"]="artdaq/Spack0.28"
-ALLOWED_BRANCHES["mu2e-spack"]="artdaq/Spack0.28"
+# Example: ALLOWED_BRANCHES["artdaq-spack"]="artdaq/Spack0.28 artdaq/Spack1.1"
+ALLOWED_BRANCHES["artdaq-spack"]="artdaq/Spack0.28 artdaq/Spack1.1"
+ALLOWED_BRANCHES["mu2e-spack"]="artdaq/Spack0.28 artdaq/Spack1.1"
+ALLOWED_BRANCHES["spack-packages"]="artdaq/Spack1.1"
+ALLOWED_BRANCHES["offline"]="TDAQGithubWorkflows"
 ALLOWED_BRANCHES["otsdaq_demo_data_repo"]="first_demo"
 # Add more repo/branch pairs as needed
 #
@@ -434,6 +436,10 @@ if [ "$1"  == "--warn" ] || [ "$1"  == "--warnfast" ]; then #warn should be quie
 				echo -e "$(date +%d%b%y.%T) UpdateOTS.sh:${LINENO}  Skipping scd recipes."
 				continue
 			fi
+			if [[ "$repo_dir" == *"../tmp/"* ]]; then
+				echo -e "$(date +%d%b%y.%T) UpdateOTS.sh:${LINENO}  Skipping temporary clones."
+				continue
+			fi
 
 			cd $repo_dir
 			repo_name=$(basename "$repo_dir")
@@ -452,7 +458,7 @@ if [ "$1"  == "--warn" ] || [ "$1"  == "--warnfast" ]; then #warn should be quie
 					#find unmerged branches
 					branch="$(git rev-parse --abbrev-ref HEAD)"
 					if [ "$branch" != "main" ] && [ "$branch" != "develop" ] && [ "$branch" != "HEAD" ]; then
-						if [ -z "$allowed_branch" ] || [ "$allowed_branch" != "$branch" ]; then
+						if [[ " $allowed_branch " != *" $branch "* ]]; then
 							echo -e  " ===|>  WARNING!!! Found unmerged BRANCH in repository ${repo_dir} ==> ${branch}" >&2 #take stderr for warn result
 						fi
 					# else
@@ -466,11 +472,11 @@ if [ "$1"  == "--warn" ] || [ "$1"  == "--warnfast" ]; then #warn should be quie
 				<(git branch --format='%(refname:short)' | grep -v '^(' | sort) \
 				<(git branch -r --format='%(refname:short)' | sed 's|origin/||' | sort) \
 				| paste -sd', ' -)
-			# Warn about local branches not on origin, but ignore the configured allowed branch (if any)
+			# Warn about local branches not on origin, but ignore the configured allowed branches (if any)
 			if [ -n "$missing" ]; then
 				if [ -n "$allowed_branch" ]; then
 					filtered_missing=$(
-						printf '%s\n' "$missing" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | grep -Fxv "$allowed_branch" | paste -sd', ' -
+						printf '%s\n' "$missing" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | grep -Fxv -f <(printf '%s\n' $allowed_branch) | paste -sd', ' -
 					)
 				else
 					filtered_missing="$missing"
