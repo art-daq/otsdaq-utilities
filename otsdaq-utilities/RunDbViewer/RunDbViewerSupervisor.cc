@@ -2,6 +2,7 @@
 
 #include "otsdaq/FiniteStateMachine/MakeRunInfo.h"        // for Run Info plugin macro
 #include "otsdaq/FiniteStateMachine/RunInfoVInterface.h"  // for Run Info plugins
+#include "otsdaq/Macros/StringMacros.h"                 // for escapeJSONStringEntities
 
 #include <chrono>
 
@@ -95,7 +96,7 @@ void RunDbViewerSupervisor::forceSupervisorPropertyValues()
 	    "RefreshRunDbViewer | getRunConditionByID");
 	CorePropertySupervisorBase::setSupervisorProperty(
 	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.NonXMLRequestTypes,
-	    "RunConditionReport");
+	    "RunConditionJson");
 	CorePropertySupervisorBase::setSupervisorProperty(
 	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.RequireUserLockRequestTypes,
 	    "CreateCategory | RemoveCategory | PreviewEntry | AdminRemoveRestoreEntry");
@@ -174,79 +175,18 @@ void RunDbViewerSupervisor::nonXmlRequest(const std::string& requestType,
                                           const WebUsers::RequestUserInfo& /*userInfo*/)
 {
 	// Commands
-	// RunConditionReport
+	// RunConditionJson
 
-	if(requestType == "RunConditionReport")
+	if(requestType == "RunConditionJson")
 	{
-		// Served as plain HTML: the per-subsystem condition blobs are ~1 MB of JSON,
+		// Served as plain JSON (not XML): the per-subsystem condition blobs are ~1 MB,
 		// far too large to push through the XML response escaper.
+		// The page that shows them is WebGUI/html/RunConditionReport.html.
+		//	{"run": <run>, "records": [{"subsystem": "...", "create_time": "...",
+		//		"settings": <settings JSON as stored>}, ...]} or {"run": <run>, "error": "..."}
 		uint64_t    runNumber  = CgiDataUtilities::getDataAsUint64_t(cgiIn, "run");
 		std::string pluginName = CgiDataUtilities::getData(cgiIn, "runInfoPluginName");
 		std::string runInfoUID = CgiDataUtilities::getData(cgiIn, "runInfoPluginUID");
-
-		auto htmlEscape = [](const std::string& s) {
-			std::string o;
-			o.reserve(s.size() + s.size() / 16);
-			for(char c : s)
-				switch(c)
-				{
-				case '&':
-					o += "&amp;";
-					break;
-				case '<':
-					o += "&lt;";
-					break;
-				case '>':
-					o += "&gt;";
-					break;
-				default:
-					o += c;
-				}
-			return o;
-		};
-
-		// JSON goes into <script type=application/json> blocks; '<' is escaped as
-		// < (valid JSON) so a blob can never terminate the script element.
-		auto jsonForScript = [](const std::string& s) {
-			std::string o;
-			o.reserve(s.size() + 64);
-			for(char c : s)
-				if(c == '<')
-					o += "\\u003c";
-				else
-					o += c;
-			return o;
-		};
-
-		out << "<!DOCTYPE HTML><html lang='en'><head><meta charset='utf-8'><title>Run "
-		    << runNumber
-		    << " conditions</title><style>"
-		       "body{background:#5a4d3f;color:rgb(255,230,204);font-family:sans-serif;"
-		       "padding:12px}"
-		       "h1{margin:0 0 12px 0}h2{color:orange;margin:24px 0 4px 0}"
-		       "h2 span{font-size:14px;color:rgb(255,230,204)}"
-		       "nav a{color:rgb(180,207,237);margin-right:14px}"
-		       "a.top,a.tool{color:rgb(180,207,237);font-size:13px;font-weight:normal;"
-		       "margin-left:14px;text-decoration:none;cursor:pointer}"
-		       "a.tool:hover,a.top:hover{text-decoration:underline}"
-		       ".tree{background:rgba(0,0,0,0.3);padding:8px 12px;border-radius:6px;"
-		       "font-family:monospace;font-size:12px;line-height:1.5}"
-		       ".tree details{margin-left:0}"
-		       ".tree details>div{margin-left:1.6em;border-left:1px solid "
-		       "rgba(255,230,204,0.15);"
-		       "padding-left:6px}"
-		       ".tree summary{cursor:pointer;list-style:none}"
-		       ".tree summary::before{content:'\\25B8';display:inline-block;width:1.1em;"
-		       "color:rgb(180,207,237)}"
-		       ".tree details[open]>summary::before{content:'\\25BE'}"
-		       ".tree .k{color:rgb(255,183,74)}"
-		       ".tree .n{color:#9fd3ff}.tree .s{color:#d8e8a8}.tree .b{color:#f3a6ff}"
-		       ".tree .z{color:#999;font-style:italic}"
-		       ".tree .c{color:#aaa;font-size:11px;margin-left:6px}"
-		       ".tree .leaf{padding-left:1.1em;word-break:break-all;white-space:pre-wrap}"
-		       ".tree pre.raw{white-space:pre-wrap;word-break:break-all;margin:0}"
-		       "</style></head><body>";
-		out << "<h1 id='top'>Run " << runNumber << " conditions</h1>";
 
 		std::vector<std::vector<std::string>> conditionRecords;
 		try
@@ -263,102 +203,28 @@ void RunDbViewerSupervisor::nonXmlRequest(const std::string& requestType,
 		}
 		catch(const std::exception& e)
 		{
-			out << "<p style='color:#f66'>Error: " << htmlEscape(e.what())
-			    << "</p></body></html>";
+			out << "{\"run\": " << runNumber << ", \"error\": \""
+			    << StringMacros::escapeJSONStringEntities(e.what()) << "\"}";
 			return;
 		}
 
-		out << "<nav>";
-		for(const auto& rec : conditionRecords)
-			out << "<a href='#" << htmlEscape(rec[0]) << "'>" << htmlEscape(rec[0])
-			    << "</a>";
-		out << "</nav>";
-
-		for(const auto& rec : conditionRecords)
+		out << "{\"run\": " << runNumber << ", \"records\": [";
+		bool firstRecord = true;
+		for(const auto& record : conditionRecords)
 		{
-			const std::string sub = htmlEscape(rec[0]);
-			out << "<h2 id='" << sub << "'>" << sub << " <span>" << htmlEscape(rec[1])
-			    << "</span>"
-			    << "<a class='top' href='#top' title='Back to top'>&#8679; top</a>"
-			    << "<a class='tool' onclick=\"expandAll('" << sub << "')\">expand all</a>"
-			    << "<a class='tool' onclick=\"collapseAll('" << sub
-			    << "')\">collapse all</a>"
-			    << "<a class='tool' onclick=\"toggleRaw('" << sub << "')\">raw</a></h2>"
-			    << "<script type='application/json' id='json-" << sub << "'>"
-			    << jsonForScript(rec[2]) << "</script>"
-			    << "<div class='tree' id='tree-" << sub << "'></div>";
+			if(record.size() < 3)
+				continue;
+			if(!firstRecord)
+				out << ", ";
+			firstRecord = false;
+			// settings is the stored jsonb as text, so it is already valid JSON
+			out << "{\"subsystem\": \"" << StringMacros::escapeJSONStringEntities(record[0])
+			    << "\", \"create_time\": \""
+			    << StringMacros::escapeJSONStringEntities(record[1])
+			    << "\", \"settings\": " << (record[2].size() ? record[2] : "null") << "}";
 		}
-
-		// Collapsible JSON tree. Children are built lazily on first open so the
-		// ~1 MB trigger blob does not create 100k DOM nodes up front.
-		out << R"JS(<script>
-function fmtLeaf(v){
-  if(v===null) return "<span class='z'>null</span>";
-  switch(typeof v){
-    case 'number': return "<span class='n'>"+v+"</span>";
-    case 'boolean': return "<span class='b'>"+v+"</span>";
-    default: return "<span class='s'>"+JSON.stringify(v).replace(/&/g,'&amp;').replace(/</g,'&lt;')+"</span>";
-  }
-}
-function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
-function buildNode(key, val, depth){
-  var isObj = val!==null && typeof val==='object';
-  var keyHtml = key===null ? '' : "<span class='k'>"+esc(key)+"</span>: ";
-  if(!isObj){
-    var d=document.createElement('div'); d.className='leaf';
-    d.innerHTML = keyHtml + fmtLeaf(val); return d;
-  }
-  var isArr = Array.isArray(val), keys = isArr ? null : Object.keys(val);
-  var n = isArr ? val.length : keys.length;
-  var det=document.createElement('details');
-  var sum=document.createElement('summary');
-  sum.innerHTML = keyHtml + (isArr?'[':'{') + "<span class='c'>"+n+(isArr?' items':' keys')+"</span>" + (isArr?']':'}');
-  det.appendChild(sum);
-  var body=document.createElement('div'); det.appendChild(body);
-  det._built=false; det._val=val; det._isArr=isArr; det._depth=depth;
-  det.addEventListener('toggle', function(){ if(det.open) fillNode(det); });
-  if(depth<1){ det.open=true; fillNode(det); }
-  return det;
-}
-function fillNode(det){
-  if(det._built) return; det._built=true;
-  var val=det._val, body=det.lastChild, frag=document.createDocumentFragment();
-  if(det._isArr){ for(var i=0;i<val.length;++i) frag.appendChild(buildNode(i,val[i],det._depth+1)); }
-  else { Object.keys(val).sort().forEach(function(k){ frag.appendChild(buildNode(k,val[k],det._depth+1)); }); }
-  body.appendChild(frag);
-}
-function renderTree(sub){
-  var tree=document.getElementById('tree-'+sub);
-  var txt=document.getElementById('json-'+sub).textContent;
-  var obj; try{ obj=JSON.parse(txt); }catch(e){ tree.innerHTML="<pre class='raw'>"+esc(txt)+"</pre>"; return; }
-  tree._obj=obj; tree._raw=false; tree.innerHTML='';
-  tree.appendChild(buildNode(null,obj,0));
-}
-function setAll(sub, open){
-  var tree=document.getElementById('tree-'+sub);
-  if(tree._raw) return;
-  var pending=[tree], d;
-  while(pending.length){
-    d=pending.pop();
-    var dets=d.querySelectorAll(':scope > details, :scope > div > details');
-    for(var i=0;i<dets.length;++i){
-      if(open){ fillNode(dets[i]); dets[i].open=true; pending.push(dets[i].lastChild); }
-      else { dets[i].open=false; pending.push(dets[i].lastChild); }
-    }
-  }
-}
-function expandAll(sub){ setAll(sub,true); }
-function collapseAll(sub){ setAll(sub,false); var t=document.getElementById('tree-'+sub); var top=t.querySelector(':scope > details'); if(top) top.open=true; }
-function toggleRaw(sub){
-  var tree=document.getElementById('tree-'+sub);
-  if(tree._raw){ renderTree(sub); return; }
-  tree._raw=true; tree.innerHTML="<pre class='raw'>"+esc(JSON.stringify(tree._obj,null,2))+"</pre>";
-}
-document.querySelectorAll("script[type='application/json']").forEach(function(s){ renderTree(s.id.substr(5)); });
-</script>)JS";
-
-		out << "</body></html>";
-		__COUT__ << "RunConditionReport for run " << runNumber
+		out << "]}";
+		__COUT__ << "RunConditionJson for run " << runNumber
 		         << " records = " << conditionRecords.size() << __E__;
 	}
 	else
