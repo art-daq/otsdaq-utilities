@@ -3,7 +3,6 @@
 
 #include <atomic>
 #include <ctime>
-#include <deque>
 #include <functional>
 #include <map>
 #include <mutex>
@@ -35,13 +34,15 @@ namespace ots
 ///		config:/X/path/to/pv	:= JSON configuration of tree node or pv (null value if deleted)
 ///		state:/X/path/to/pv		:= JSON alarm state of tree node or pv (null value if deleted)
 ///
-///	The reader also keeps the most recent records of the ots error topic (see
-/// 	otsdaq-utilities/Console/KafkaErrorPublisher.h).
+///	The text of an alarm (e.g., the last ots error for pv Mu2e:ots:errors) can be in a
+/// 	second pv, given in the configuration of the alarm as a related display of the
+/// 	Phoebus alarm tree, with a pv:// resource (which Phoebus opens in the PV probe):
+///		"displays":[{"title":"Error text","details":"pv://?Mu2e:ots:errors:msg&app=probe"}]
+/// 	The first such display is the text pv of the alarm (textPv of the extra fields).
 ///
 ///	Reading is enabled by environment variable:
 ///		OTS_KAFKA_BROKERS		:= Kafka bootstrap servers, e.g. "kafkahost:9092" (disabled if not set)
 ///		OTS_KAFKA_ALARM_TOPICS	:= comma-separated Phoebus alarm configurations, e.g. "Calo,CrvAll"
-///		OTS_KAFKA_ERROR_TOPIC	:= ots error topic name (optional, default is "OtsErrors")
 class KafkaAlarmReader
 {
   public:
@@ -54,12 +55,12 @@ class KafkaAlarmReader
 	/// returns JSON object with topic summaries and the (filtered) list of pv alarms
 	std::string						getAlarmsJSON						(const std::string& topicFilter, const std::set<std::string>& severities,
 																		 bool includeAcknowledged, const std::string& textFilter, bool onlyCurrentOk, size_t maxRows,
-																		 const std::function<std::string(const std::string& /*pv*/)>& getExtraJSONFields = nullptr); ///< extra fields are added to each alarm
+																		 const std::function<std::string(const std::string& /*pv*/, const std::string& /*textPv*/, time_t /*alarmTime*/)>& getExtraJSONFields = nullptr); ///< extra fields are added to each alarm
 	/// returns JSON object with the rows (in display order) of the alarm tree, as in the Phoebus alarm tree: only the children of the open nodes are listed
 	std::string						getAlarmTreeJSON					(const std::string& topicFilter, const std::set<std::string>& severities,
 																		 bool includeAcknowledged, const std::string& textFilter, bool onlyCurrentOk, bool showAll,
 																		 const std::set<std::string>& openPaths, bool openRoots, size_t maxRows,
-																		 const std::function<std::string(const std::string& /*pv*/)>& getExtraJSONFields = nullptr); ///< extra fields are added to each pv row
+																		 const std::function<std::string(const std::string& /*pv*/, const std::string& /*textPv*/, time_t /*alarmTime*/)>& getExtraJSONFields = nullptr); ///< extra fields are added to each pv row
 	/// sends the command for the alarms (pv paths) given, returns JSON object with sentCount, skippedCount and error
 	std::string						sendAcknowledgeJSON					(bool acknowledge, const std::string& user, const std::vector<std::string>& paths,
 																		 bool onlyCurrentOk = false); ///< onlyCurrentOk skips the alarms of pvs that are not OK now, also below nodes
@@ -68,13 +69,11 @@ class KafkaAlarmReader
 																		 const std::set<std::string>& severities, bool includeAcknowledged,
 																		 const std::string& textFilter, bool onlyCurrentOk, size_t expectedCount);
 
-	/// returns JSON object with the most recent ots error records, newest first
-	std::string						getOtsErrorsJSON					(const std::string& textFilter, size_t maxRows);
+	/// gets the text and time of the first row of an alarm history of type alarmText (see the controls plugin), returns false if there is none
+	static bool						getAlarmTextFromHistoryJSON			(const std::string& historyJSON, std::string& text, time_t& textTime);
 
 	static unsigned int 			severityRank						(const std::string& severity);
 
-	static const std::string 		DEFAULT_ERROR_TOPIC;
-	static const size_t 			MAX_ERROR_RECORDS;
 	static const std::string 		COMMAND_TOPIC_SUFFIX, COMMAND_KEY_PREFIX;
 
   private:
@@ -88,6 +87,7 @@ class KafkaAlarmReader
 	struct AlarmConfig_t
 	{
 		std::string 				description;
+		std::string 				textPv; ///< pv with the text of the alarm, from a pv:// related display (empty if none)
 		bool 						enabled = true;
 	}; //end AlarmConfig_t struct
 
@@ -99,12 +99,6 @@ class KafkaAlarmReader
 		size_t 						messageCount = 0;
 		time_t 						lastUpdate   = 0;
 	}; //end Topic_t struct
-
-	struct ErrorRecord_t
-	{
-		time_t 						kafkaTime = 0;
-		std::string 				key, record /*JSON*/;
-	}; //end ErrorRecord_t struct
 
 	void 							readLoop							(void);
 	void 							handleMessage						(const std::string& topic, const std::string& key,
@@ -120,14 +114,12 @@ class KafkaAlarmReader
 																		 size_t skippedCount, std::string error);
 
 	bool							enabled_ = false;
-	std::string 					brokers_, errorTopic_, disabledReason_;
+	std::string 					brokers_, disabledReason_;
 	std::vector<std::string>		alarmTopics_;
 
 	std::mutex						mutex_; ///< protects everything below
 	std::map<std::string /*topic*/, Topic_t>
 									topics_;
-	std::deque<ErrorRecord_t>		errors_;
-	bool							errorTopicLoaded_ = false;
 	std::string						lastKafkaError_;
 	time_t							lastKafkaErrorTime_ = 0;
 
