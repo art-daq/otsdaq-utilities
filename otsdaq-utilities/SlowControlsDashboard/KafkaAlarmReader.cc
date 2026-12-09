@@ -19,8 +19,6 @@ using namespace ots;
 #undef __MF_SUBJECT__
 #define __MF_SUBJECT__ "KafkaAlarmReader"
 
-const std::string KafkaAlarmReader::DEFAULT_ERROR_TOPIC = "OtsErrors";
-const size_t      KafkaAlarmReader::MAX_ERROR_RECORDS   = 2000;
 // as defined by Phoebus (AlarmSystemConstants)
 const std::string KafkaAlarmReader::COMMAND_TOPIC_SUFFIX = "Command";
 const std::string KafkaAlarmReader::COMMAND_KEY_PREFIX   = "command:";
@@ -151,8 +149,6 @@ KafkaAlarmReader::KafkaAlarmReader(void)
 {
 	const char* env = getenv("OTS_KAFKA_BROKERS");
 	brokers_        = env ? env : "";
-	env             = getenv("OTS_KAFKA_ERROR_TOPIC");
-	errorTopic_     = (env && env[0]) ? env : DEFAULT_ERROR_TOPIC;
 	env             = getenv("OTS_KAFKA_ALARM_TOPICS");
 	{
 		std::istringstream topics(env ? env : "");
@@ -160,7 +156,7 @@ KafkaAlarmReader::KafkaAlarmReader(void)
 		while(std::getline(topics, topic, ','))
 		{
 			StringMacros::trim(topic);
-			if(topic != "" && topic != errorTopic_ &&
+			if(topic != "" &&
 			   std::find(alarmTopics_.begin(), alarmTopics_.end(), topic) ==
 			       alarmTopics_.end())
 				alarmTopics_.push_back(topic);
@@ -204,8 +200,7 @@ void KafkaAlarmReader::start(void)
 		return;
 
 	__COUT_INFO__ << "Starting to read Phoebus alarm topics {"
-	              << StringMacros::vectorToString(alarmTopics_)
-	              << "} and ots error topic '" << errorTopic_ << "' from Kafka at "
+	              << StringMacros::vectorToString(alarmTopics_) << "} from Kafka at "
 	              << brokers_ << __E__;
 	thread_ = std::thread([this]() { readLoop(); });
 }  // end start()
@@ -285,14 +280,12 @@ void KafkaAlarmReader::readLoop(void)
 	}
 	rd_kafka_poll_set_consumer(consumer);
 
-	//Note: Phoebus alarm topics (and the ots error topic) have a single partition
+	//Note: Phoebus alarm topics have a single partition
 	rd_kafka_topic_partition_list_t* partitions =
-	    rd_kafka_topic_partition_list_new(alarmTopics_.size() + 1);
+	    rd_kafka_topic_partition_list_new(alarmTopics_.size());
 	for(const auto& topic : alarmTopics_)
 		rd_kafka_topic_partition_list_add(partitions, topic.c_str(), 0)->offset =
 		    RD_KAFKA_OFFSET_BEGINNING;
-	rd_kafka_topic_partition_list_add(partitions, errorTopic_.c_str(), 0)->offset =
-	    RD_KAFKA_OFFSET_BEGINNING;
 	rd_kafka_resp_err_t err = rd_kafka_assign(consumer, partitions);
 	rd_kafka_topic_partition_list_destroy(partitions);
 	if(err)
@@ -316,9 +309,7 @@ void KafkaAlarmReader::readLoop(void)
 		if(message->err == RD_KAFKA_RESP_ERR__PARTITION_EOF)
 		{
 			std::lock_guard<std::mutex> lock(mutex_);
-			if(topic == errorTopic_)
-				errorTopicLoaded_ = true;
-			else if(topics_.find(topic) != topics_.end())
+			if(topics_.find(topic) != topics_.end())
 				topics_[topic].loaded = true;
 		}
 		else if(message->err)
@@ -349,7 +340,7 @@ void KafkaAlarmReader::readLoop(void)
 
 //==============================================================================
 /// handleMessage
-///	Applies one Kafka record to the alarm (or ots error) cache.
+///	Applies one Kafka record to the alarm cache.
 void KafkaAlarmReader::handleMessage(const std::string& topic,
                                      const std::string& key,
                                      const char*        payload,
@@ -357,26 +348,6 @@ void KafkaAlarmReader::handleMessage(const std::string& topic,
                                      time_t             kafkaTime)
 {
 #ifdef OTS_HAVE_RDKAFKA
-	if(topic == errorTopic_)
-	{
-		if(!payload || !payloadSize)
-			return;
-		//only accept valid JSON objects, since records are forwarded to the web as is
-		nlohmann::json json = nlohmann::json::parse(
-		    payload, payload + payloadSize, nullptr, false /*allow_exceptions*/);
-		if(!json.is_object())
-			return;
-
-		std::lock_guard<std::mutex> lock(mutex_);
-		errors_.push_back(ErrorRecord_t());
-		errors_.back().kafkaTime = kafkaTime;
-		errors_.back().key       = key;
-		errors_.back().record    = json.dump();
-		while(errors_.size() > MAX_ERROR_RECORDS)
-			errors_.pop_front();
-		return;
-	}
-
 	const bool isState = key.rfind("state:", 0) == 0;
 	if(!isState && key.rfind("config:", 0) != 0)
 		return;  //ignore, e.g. commands and talk
@@ -428,6 +399,27 @@ void KafkaAlarmReader::handleMessage(const std::string& topic,
 		AlarmConfig_t config;
 		config.description = getJSONString(json, "description");
 		StringMacros::trim(config.description);
+		// the text pv of the alarm: the first related display with a pv:// resource,
+		//	e.g. "pv://?Mu2e:ots:errors:msg&app=probe" (or "pv://Mu2e:ots:errors:msg")
+		auto displaysIt = json.find("displays");
+		if(displaysIt != json.end() && displaysIt->is_array())
+			for(const auto& display : *displaysIt)
+			{
+				if(!display.is_object())
+					continue;
+				std::string details = getJSONString(display, "details");
+				StringMacros::trim(details);
+				if(details.compare(0, 5, "pv://") != 0)
+					continue;
+				details = details.substr(5);
+				if(details.size() && details[0] == '?')
+					details = details.substr(1);
+				config.textPv = details.substr(0, details.find('&'));
+				StringMacros::trim(config.textPv);
+				if(!config.textPv.empty())
+					break;
+			}
+
 		auto enabledIt = json.find("enabled");
 		if(enabledIt != json.end() && enabledIt->is_boolean())
 			config.enabled = enabledIt->get<bool>();
@@ -456,7 +448,6 @@ std::string KafkaAlarmReader::getStatusJSONFields(void) const
 	std::string json = "\"enabled\":" + std::string(enabled_ ? "true" : "false") + ",";
 	json += "\"disabledReason\":\"" + escapeJSON(disabledReason_) + "\",";
 	json += "\"brokers\":\"" + escapeJSON(brokers_) + "\",";
-	json += "\"errorTopic\":\"" + escapeJSON(errorTopic_) + "\",";
 	json += "\"serverTime\":" + std::to_string(time(0)) + ",";
 	json += "\"lastKafkaError\":\"" + escapeJSON(lastKafkaError_) + "\",";
 	json += "\"lastKafkaErrorTime\":" + std::to_string(lastKafkaErrorTime_);
@@ -541,16 +532,17 @@ void KafkaAlarmReader::countBelow(const Topic_t&     topic,
 ///	Nodes have the alarm count below them that match the filter (same filter as getAlarmsJSON).
 /// 	Unless showAll is true, only the nodes with such alarms (and the alarms) are listed.
 std::string KafkaAlarmReader::getAlarmTreeJSON(
-    const std::string&                                    topicFilter,
-    const std::set<std::string>&                          severities,
-    bool                                                  includeAcknowledged,
-    const std::string&                                    textFilter,
-    bool                                                  onlyCurrentOk,
-    bool                                                  showAll,
-    const std::set<std::string>&                          openPaths,
-    bool                                                  openRoots,
-    size_t                                                maxRows,
-    const std::function<std::string(const std::string&)>& getExtraJSONFields)
+    const std::string&           topicFilter,
+    const std::set<std::string>& severities,
+    bool                         includeAcknowledged,
+    const std::string&           textFilter,
+    bool                         onlyCurrentOk,
+    bool                         showAll,
+    const std::set<std::string>& openPaths,
+    bool                         openRoots,
+    size_t                       maxRows,
+    const std::function<std::string(const std::string&, const std::string&, time_t)>&
+        getExtraJSONFields)
 {
 	start();
 
@@ -665,7 +657,12 @@ std::string KafkaAlarmReader::getAlarmTreeJSON(
 				json += "\"value\":\"" + escapeJSON(state ? state->value : "") + "\",";
 				json += "\"time\":" + std::to_string(state ? state->time : 0) + ",";
 				if(getExtraJSONFields)
-					json += getExtraJSONFields(getPathLeafName(path)) + ",";
+					json += getExtraJSONFields(getPathLeafName(path),
+					                           configIt == topic.configs.end()
+					                               ? ""
+					                               : configIt->second.textPv,
+					                           state ? state->time : 0) +
+					        ",";
 				json += "\"currentSeverity\":\"" +
 				        escapeJSON(state ? state->currentSeverity : "") + "\",";
 				json += "\"currentMessage\":\"" +
@@ -1014,13 +1011,14 @@ std::string KafkaAlarmReader::sendCommands(
 /// 	for all severities except OK).
 ///	onlyCurrentOk is to include only the alarms of pvs that are OK now (latched alarms).
 std::string KafkaAlarmReader::getAlarmsJSON(
-    const std::string&                                    topicFilter,
-    const std::set<std::string>&                          severities,
-    bool                                                  includeAcknowledged,
-    const std::string&                                    textFilter,
-    bool                                                  onlyCurrentOk,
-    size_t                                                maxRows,
-    const std::function<std::string(const std::string&)>& getExtraJSONFields)
+    const std::string&           topicFilter,
+    const std::set<std::string>& severities,
+    bool                         includeAcknowledged,
+    const std::string&           textFilter,
+    bool                         onlyCurrentOk,
+    size_t                       maxRows,
+    const std::function<std::string(const std::string&, const std::string&, time_t)>&
+        getExtraJSONFields)
 {
 	start();
 
@@ -1131,7 +1129,9 @@ std::string KafkaAlarmReader::getAlarmsJSON(
 		json += "\"value\":\"" + escapeJSON(state.value) + "\",";
 		json += "\"time\":" + std::to_string(state.time) + ",";
 		if(getExtraJSONFields)
-			json += getExtraJSONFields(getPathLeafName(*row.path)) + ",";
+			json += getExtraJSONFields(
+			            getPathLeafName(*row.path), configIt->second.textPv, state.time) +
+			        ",";
 		json += "\"currentSeverity\":\"" + escapeJSON(state.currentSeverity) + "\",";
 		json += "\"currentMessage\":\"" + escapeJSON(state.currentMessage) + "\"";
 		json += "}";
@@ -1141,32 +1141,30 @@ std::string KafkaAlarmReader::getAlarmsJSON(
 }  // end getAlarmsJSON()
 
 //==============================================================================
-/// getOtsErrorsJSON
-///	Returns the most recent ots error records (as published by the Console
-/// 	Supervisors of all ots instances), newest first.
-std::string KafkaAlarmReader::getOtsErrorsJSON(const std::string& textFilter,
-                                               size_t             maxRows)
+/// getAlarmTextFromHistoryJSON
+///	The alarm history of type alarmText is a JSON object with rows [[time, pv, text]].
+bool KafkaAlarmReader::getAlarmTextFromHistoryJSON(const std::string& historyJSON,
+                                                   std::string&       text,
+                                                   time_t&            textTime)
 {
-	start();
-
-	const std::string filter = toLower(textFilter);
-
-	std::lock_guard<std::mutex> lock(mutex_);
-
-	std::string json = "{" + getStatusJSONFields() + ",";
-	json += "\"loaded\":" + std::string(errorTopicLoaded_ ? "true" : "false") + ",";
-	json += "\"cachedCount\":" + std::to_string(errors_.size()) + ",";
-	json += "\"errors\":[";
-	size_t count = 0;
-	for(auto it = errors_.rbegin(); it != errors_.rend() && count < maxRows; ++it)
-	{
-		if(filter != "" && toLower(it->record).find(filter) == std::string::npos)
-			continue;
-		json += std::string(count ? "," : "") +
-		        "{\"kafkaTime\":" + std::to_string(it->kafkaTime) + ",\"key\":\"" +
-		        escapeJSON(it->key) + "\",\"record\":" + it->record + "}";
-		++count;
-	}
-	json += "]}";
-	return json;
-}  // end getOtsErrorsJSON()
+#ifdef OTS_HAVE_RDKAFKA
+	nlohmann::json json =
+	    nlohmann::json::parse(historyJSON, nullptr, false /*allow_exceptions*/);
+	if(!json.is_object())
+		return false;
+	auto rowsIt = json.find("rows");
+	if(rowsIt == json.end() || !rowsIt->is_array() || rowsIt->empty())
+		return false;
+	const auto& row = rowsIt->at(0);
+	if(!row.is_array() || row.size() < 3 || !row[0].is_number() || !row[2].is_string())
+		return false;
+	textTime = (time_t)row[0].get<double>();
+	text     = row[2].get<std::string>();
+	return true;
+#else
+	(void)historyJSON;
+	(void)text;
+	(void)textTime;
+	return false;
+#endif
+}  // end getAlarmTextFromHistoryJSON()
