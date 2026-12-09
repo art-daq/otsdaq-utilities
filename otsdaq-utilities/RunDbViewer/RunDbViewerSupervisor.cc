@@ -2,7 +2,7 @@
 
 #include "otsdaq/FiniteStateMachine/MakeRunInfo.h"        // for Run Info plugin macro
 #include "otsdaq/FiniteStateMachine/RunInfoVInterface.h"  // for Run Info plugins
-#include "otsdaq/Macros/StringMacros.h"                 // for escapeJSONStringEntities
+#include "otsdaq/Macros/StringMacros.h"                   // for escapeJSONStringEntities
 
 #include <chrono>
 
@@ -218,7 +218,8 @@ void RunDbViewerSupervisor::nonXmlRequest(const std::string& requestType,
 				out << ", ";
 			firstRecord = false;
 			// settings is the stored jsonb as text, so it is already valid JSON
-			out << "{\"subsystem\": \"" << StringMacros::escapeJSONStringEntities(record[0])
+			out << "{\"subsystem\": \""
+			    << StringMacros::escapeJSONStringEntities(record[0])
 			    << "\", \"create_time\": \""
 			    << StringMacros::escapeJSONStringEntities(record[1])
 			    << "\", \"settings\": " << (record[2].size() ? record[2] : "null") << "}";
