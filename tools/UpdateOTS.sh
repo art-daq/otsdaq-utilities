@@ -197,6 +197,11 @@ function updateTable
 		cp $OTS_SOURCE_PATH_MOD/${mod_line}Info.xml $USER_DATA/TableInfo/ &>/dev/null && DID_IT=1 && DID_IT_SOURCE="-Source"
 		# echo -e "$(date +%d%b%y.%T) UpdateOTS.sh:${LINENO}  \t modsource  DID_IT=$DID_IT"
 	fi
+	if [[ $DID_IT == 0 && $SLASH_COUNT == 1 ]]; then #tables moved out of otsdaq (e.g. ARTDAQ/* to otsdaq-artdaqinterface): try the installed area, then srcs
+		repo_of_line="otsdaq-artdaqinterface"
+		cp $OTSDAQ_LIB/../data-core/TableInfo/${mod_line}Info.xml $USER_DATA/TableInfo/ &>/dev/null && DID_IT=1 && DID_IT_SOURCE="Installed"
+		cp $OTS_SOURCE/otsdaq-artdaqinterface/data-core/TableInfo/${mod_line}Info.xml $USER_DATA/TableInfo/ &>/dev/null && DID_IT=1 && DID_IT_SOURCE="Source"
+	fi
 	if [[ $DID_IT == 0 && $BACK_COUNT > 4 ]]; then #try above srcs modified path as last resort!
 		cp $OTS_SOURCE/../${repo_of_line}/${mod_line}Info.xml $USER_DATA/TableInfo/ &>/dev/null && DID_IT=1 && DID_IT_SOURCE="..Source"
 		# echo -e "$(date +%d%b%y.%T) UpdateOTS.sh:${LINENO}  \t unmodsource  DID_IT=$DID_IT $OTS_SOURCE/../${repo_of_line}/${mod_line}Info.xml"

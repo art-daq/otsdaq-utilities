@@ -54,13 +54,17 @@ class SlowControlsDashboardSupervisor : public CoreSupervisorBase
 	void        GetAlarmsCheck(HttpXmlDocument& xmlOut);
 	void        GetKafkaAlarms(cgicc::Cgicc& cgiIn, HttpXmlDocument& xmlOut);
 	void        GetKafkaAlarmTree(cgicc::Cgicc& cgiIn, HttpXmlDocument& xmlOut);
-	void        GetKafkaOtsErrors(cgicc::Cgicc& cgiIn, HttpXmlDocument& xmlOut);
 	void        AcknowledgeKafkaAlarms(cgicc::Cgicc&                    cgiIn,
 	                                   HttpXmlDocument&                 xmlOut,
 	                                   const WebUsers::RequestUserInfo& userInfo);
 	void        GetArchiveHistory(cgicc::Cgicc& cgiIn, HttpXmlDocument& xmlOut);
 	void        GetKafkaAlarmHistory(cgicc::Cgicc& cgiIn, HttpXmlDocument& xmlOut);
-	std::string getLiveJSONFields(const std::string& channel);
+	std::string getLiveJSONFields(const std::string& channel,
+	                              const std::string& prefix = "live");
+	std::string getAlarmLiveJSONFields(const std::string& pv,
+	                                   const std::string& textPv,
+	                                   time_t             alarmTime,
+	                                   bool               pluginBusy);
 	void        GetChannelCommandInfo(cgicc::Cgicc&                    cgiIn,
 	                                  HttpXmlDocument&                 xmlOut,
 	                                  const WebUsers::RequestUserInfo& userInfo);
@@ -109,8 +113,20 @@ class SlowControlsDashboardSupervisor : public CoreSupervisorBase
 	std::mutex                           alarmCheckThreadErrorMutex_;
 	std::string                          alarmCheckThreadError_;
 
-	/// Phoebus alarm state (and ots errors) read from Kafka, independent of the plugin
+	/// Phoebus alarm state read from Kafka, independent of the plugin
 	KafkaAlarmReader kafkaAlarmReader_;
+
+	/// texts of the alarms (from the history of the text pvs), see getAlarmLiveJSONFields()
+	struct AlarmText_t
+	{
+		std::string text;
+		time_t      textTime  = 0;
+		time_t      checkedAt = 0;
+		bool        final     = false;  ///< found, or not found and not expected anymore
+	};
+	std::map<std::pair<std::string /*text pv*/, time_t /*alarm time*/>, AlarmText_t>
+	           alarmTexts_;
+	std::mutex alarmTextsMutex_;
 
 	/// cached data to expose to the web user
 	std::vector<std::vector<std::string>>              alarms_;
