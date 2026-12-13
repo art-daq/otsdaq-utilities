@@ -59,6 +59,7 @@ class SlowControlsDashboardSupervisor : public CoreSupervisorBase
 	                                   const WebUsers::RequestUserInfo& userInfo);
 	void        GetArchiveHistory(cgicc::Cgicc& cgiIn, HttpXmlDocument& xmlOut);
 	void        GetKafkaAlarmHistory(cgicc::Cgicc& cgiIn, HttpXmlDocument& xmlOut);
+	void        GetArchiverStatus(HttpXmlDocument& xmlOut);
 	std::string getLiveJSONFields(const std::string& channel,
 	                              const std::string& prefix = "live");
 	std::string getAlarmLiveJSONFields(const std::string& pv,
