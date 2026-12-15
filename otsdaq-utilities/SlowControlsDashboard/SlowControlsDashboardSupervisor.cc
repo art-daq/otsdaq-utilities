@@ -335,7 +335,7 @@ void SlowControlsDashboardSupervisor::forceSupervisorPropertyValues()
 	CorePropertySupervisorBase::setSupervisorProperty(
 	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.AutomatedRequestTypes,
 	    "poll | getKafkaAlarms | getKafkaAlarmTree | getArchiveHistory | "
-	    "getKafkaAlarmHistory");
+	    "getKafkaAlarmHistory | getArchiverStatus");
 
 	if(CorePropertySupervisorBase::isReadOnly())
 	{
@@ -344,7 +344,7 @@ void SlowControlsDashboardSupervisor::forceSupervisorPropertyValues()
 		        CorePropertySupervisorBase::SUPERVISOR_PROPERTIES
 		            .UserPermissionsThreshold,
 		        "*=0 | getPages=1 | loadPhoebusPage=1 | getList=1 | getPVSettings=1 | getPvArchiverData=1 | generateUID=1 | getUserPermissions=1 |\
-			 userActivityHeartbeat=1 | poll=1 | uid=1 | isUserAdmin=1 | getLastAlarmsData=1 | getAlarmsLogData=1 | getAlarmsCheck=1 | getPvData=1 | getKafkaAlarms=1 | getKafkaAlarmTree=1 | getArchiveHistory=1 | getKafkaAlarmHistory=1 | getChannelCommandInfo=1 ");
+			 userActivityHeartbeat=1 | poll=1 | uid=1 | isUserAdmin=1 | getLastAlarmsData=1 | getAlarmsLogData=1 | getAlarmsCheck=1 | getPvData=1 | getKafkaAlarms=1 | getKafkaAlarmTree=1 | getArchiveHistory=1 | getKafkaAlarmHistory=1 | getArchiverStatus=1 | getChannelCommandInfo=1 ");
 
 		CorePropertySupervisorBase::
 		    setSupervisorProperty(  // allow no login on certain requests (i.e. standAloneMode pages)
@@ -369,7 +369,7 @@ void SlowControlsDashboardSupervisor::request(const std::string& requestType,
 	//	(the live values need the plugin lock, see GetKafkaAlarms)
 	if(requestType == "getKafkaAlarms" || requestType == "getKafkaAlarmTree" ||
 	   requestType == "getArchiveHistory" || requestType == "getKafkaAlarmHistory" ||
-	   requestType == "acknowledgeKafkaAlarms")
+	   requestType == "getArchiverStatus" || requestType == "acknowledgeKafkaAlarms")
 	{
 		try
 		{
@@ -391,6 +391,8 @@ void SlowControlsDashboardSupervisor::request(const std::string& requestType,
 				AcknowledgeKafkaAlarms(cgiIn, xmlOut, userInfo);
 			else if(requestType == "getKafkaAlarmHistory")
 				GetKafkaAlarmHistory(cgiIn, xmlOut);
+			else if(requestType == "getArchiverStatus")
+				GetArchiverStatus(xmlOut);
 			else
 				GetArchiveHistory(cgiIn, xmlOut);
 		}
@@ -1109,6 +1111,30 @@ void SlowControlsDashboardSupervisor::GetArchiveHistory(cgicc::Cgicc&    cgiIn,
 }  // end GetArchiveHistory()
 
 //==============================================================================
+/// GetArchiverStatus
+///	Returns the result of the check that the archiver works (e.g., for the EPICS plugin:
+/// 	the archive engine writes, and the reference pvs are archived), as (URI encoded)
+/// 	JSON. The check runs in the plugin in the background, so the reply is immediate.
+///
+///	Supervisor properties (set by the expert in the configuration):
+///		ArchiverCheckPVs 		:= comma-separated reference pvs, that change often
+///		ArchiverEngineStatusURL := status page of the archive engine (if empty, the plugin
+///									default)
+void SlowControlsDashboardSupervisor::GetArchiverStatus(HttpXmlDocument& xmlOut)
+{
+	const std::string pvs =
+	    CorePropertySupervisorBase::getSupervisorProperty("ArchiverCheckPVs", "");
+	const std::string engineURL =
+	    CorePropertySupervisorBase::getSupervisorProperty("ArchiverEngineStatusURL", "");
+
+	// Note: no plugin lock, since the plugin call is independent of the plugin state
+	xmlOut.addTextElementToData(
+	    "JSON",
+	    StringMacros::encodeURIComponent(interface_->getList("archiverStatus?pvs=" + pvs +
+	                                                         "&engineURL=" + engineURL)));
+}  // end GetArchiverStatus()
+
+//==============================================================================
 /// GetKafkaAlarmHistory
 ///	Returns the most recent entries of the history of the Phoebus alarm system (as logged
 /// 	from Kafka to the archiver database by the alarm logger), as (URI encoded) JSON.
@@ -1688,18 +1714,28 @@ void SlowControlsDashboardSupervisor::GenerateUID(cgicc::Cgicc& /*cgiIn*/,
 }  // end GenerateUID()
 
 //==============================================================================
-void SlowControlsDashboardSupervisor::GetList(cgicc::Cgicc& /*cgiIn*/,
+/// GetList
+///	Returns the list of the channels of the controls plugin, as JSON.
+///
+///	Parameters:
+///		format		:= JSON (default, array of the channel names) or JSONdetails (e.g., for
+///						the EPICS plugin, the channels of the archiver with description, units
+///						and alarm limits)
+void SlowControlsDashboardSupervisor::GetList(cgicc::Cgicc&    cgiIn,
                                               HttpXmlDocument& xmlOut)
 {
 	if(interface_ != NULL)
 	{
-		__SUP_COUT__ << "Interface is defined! Attempting to get list!" << __E__;
-		//	__SUP_COUT__ << this->getApplicationDescriptor()->getLocalId() <<
-		// __E__;
+		const std::string format =
+		    CgiDataUtilities::getOrPostData(cgiIn, "format") == "JSONdetails"
+		        ? "JSONdetails"
+		        : "JSON";
+		__SUP_COUT__ << "Interface is defined! Attempting to get list in format "
+		             << format << "!" << __E__;
 		std::string list;
 		try
 		{
-			list = interface_->getList("JSON");
+			list = interface_->getList(format);
 		}
 		catch(std::runtime_error& e)
 		{
@@ -1707,7 +1743,7 @@ void SlowControlsDashboardSupervisor::GetList(cgicc::Cgicc& /*cgiIn*/,
 			__SUP_SS_THROW__;
 		}
 
-		__SUP_COUT__ << " " << list << __E__;
+		__SUP_COUT__ << "Channel list of " << list.size() << " characters." << __E__;
 
 		xmlOut.addTextElementToData("JSON", list);  // add to response
 	}
