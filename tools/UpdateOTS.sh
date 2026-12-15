@@ -1,9 +1,21 @@
 #!/bin/bash
-# Allowed branches for specific repositories
+
+# macOS ships bash 3.2, which cannot parse this script (e.g. '&>>'). Rerun under Homebrew's bash
+# (the lite installer requires it on macOS). Linux is unaffected.
+if [ "$(uname -s)" = Darwin ] && [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
+	for b in /opt/homebrew/bin/bash /usr/local/bin/bash; do
+		[ -x $b ] && exec $b "$0" "$@"
+	done
+	echo "UpdateOTS.sh needs bash 4 or newer; macOS has ${BASH_VERSION}. Run: brew install bash"
+	exit 1
+fi
+# Allowed branches for specific repositories (several allowed branches are separated by spaces)
 declare -A ALLOWED_BRANCHES
-# Example: ALLOWED_BRANCHES["artdaq-spack"]="artdaq/Spack0.28"
-ALLOWED_BRANCHES["artdaq-spack"]="artdaq/Spack0.28"
-ALLOWED_BRANCHES["mu2e-spack"]="artdaq/Spack0.28"
+# Example: ALLOWED_BRANCHES["artdaq-spack"]="artdaq/Spack0.28 artdaq/Spack1.1"
+ALLOWED_BRANCHES["artdaq-spack"]="artdaq/Spack0.28 artdaq/Spack1.1"
+ALLOWED_BRANCHES["mu2e-spack"]="artdaq/Spack0.28 artdaq/Spack1.1"
+ALLOWED_BRANCHES["spack-packages"]="artdaq/Spack1.1"
+ALLOWED_BRANCHES["offline"]="TDAQGithubWorkflows"
 ALLOWED_BRANCHES["otsdaq_demo_data_repo"]="first_demo"
 # Add more repo/branch pairs as needed
 #
@@ -58,6 +70,8 @@ if [ "x$1" == "x" ] || [[ "$1" != "--warn" && "$1" != "--warnfast" && "$1" != "-
 	#copy tutorial launching scripts
 	echo
 	echo -e "$(date +%d%b%y.%T) UpdateOTS.sh:${LINENO}  \t updating tutorial launch scripts..."
+	# macOS has neither timeout(1) nor wget: run the command without a time limit, and download with curl
+	command -v timeout >/dev/null 2>&1 || timeout() { shift; "$@"; }
 	chmod 755 $OTS_SOURCE/../get_tutorial_data.sh &>/dev/null 2>&1 #make sure permissions allow deleting
 	chmod 755 $OTS_SOURCE/../get_tutorial_database.sh &>/dev/null 2>&1 #make sure permissions allow deleting
 	chmod 755 $OTS_SOURCE/../reset_ots_tutorial.sh &>/dev/null 2>&1 #make sure permissions allow deleting
@@ -66,7 +80,11 @@ if [ "x$1" == "x" ] || [[ "$1" != "--warn" && "$1" != "--warnfast" && "$1" != "-
 	timeout 1 rm $OTS_SOURCE/../reset_ots_tutorial.sh &>/dev/null 2>&1 #hide output (could hang if weird permission, so use timeout)
 	# echo -e "$(date +%d%b%y.%T) UpdateOTS.sh:${LINENO}  \t cp $LOC_OTS_DIR/../otsdaq_demo/tools/reset_ots_tutorial.sh $LOC_OTS_DIR/../../reset_ots_tutorial.sh"
 	#cp $LOC_OTS_DIR/../otsdaq_demo/tools/reset_ots_tutorial.sh $LOC_OTS_DIR/../../reset_ots_tutorial.sh
-	wget -T 5 -O $OTS_SOURCE/../reset_ots_tutorial.sh https://github.com/art-daq/otsdaq_demo/raw/develop/tools/reset_ots_tutorial.sh -P $OTS_SOURCE/../ --no-check-certificate	 &>/dev/null 2>&1
+	if command -v wget >/dev/null 2>&1; then
+		wget -T 5 -O $OTS_SOURCE/../reset_ots_tutorial.sh https://github.com/art-daq/otsdaq_demo/raw/develop/tools/reset_ots_tutorial.sh -P $OTS_SOURCE/../ --no-check-certificate	 &>/dev/null 2>&1
+	else
+		curl -fsSL --insecure -m 5 -o $OTS_SOURCE/../reset_ots_tutorial.sh https://github.com/art-daq/otsdaq_demo/raw/develop/tools/reset_ots_tutorial.sh &>/dev/null 2>&1
+	fi
 	chmod 644 $OTS_SOURCE/../reset_ots_tutorial.sh #for safety, prevent accidental execution by users
 
 	rm $OTS_SOURCE/../reset_ots_artdaq_tutorial.sh &>/dev/null 2>&1 #hide output
@@ -179,6 +197,11 @@ function updateTable
 		cp $OTS_SOURCE_PATH_MOD/${mod_line}Info.xml $USER_DATA/TableInfo/ &>/dev/null && DID_IT=1 && DID_IT_SOURCE="-Source"
 		# echo -e "$(date +%d%b%y.%T) UpdateOTS.sh:${LINENO}  \t modsource  DID_IT=$DID_IT"
 	fi
+	if [[ $DID_IT == 0 && $SLASH_COUNT == 1 ]]; then #tables moved out of otsdaq (e.g. ARTDAQ/* to otsdaq-artdaqinterface): try the installed area, then srcs
+		repo_of_line="otsdaq-artdaqinterface"
+		cp $OTSDAQ_LIB/../data-core/TableInfo/${mod_line}Info.xml $USER_DATA/TableInfo/ &>/dev/null && DID_IT=1 && DID_IT_SOURCE="Installed"
+		cp $OTS_SOURCE/otsdaq-artdaqinterface/data-core/TableInfo/${mod_line}Info.xml $USER_DATA/TableInfo/ &>/dev/null && DID_IT=1 && DID_IT_SOURCE="Source"
+	fi
 	if [[ $DID_IT == 0 && $BACK_COUNT > 4 ]]; then #try above srcs modified path as last resort!
 		cp $OTS_SOURCE/../${repo_of_line}/${mod_line}Info.xml $USER_DATA/TableInfo/ &>/dev/null && DID_IT=1 && DID_IT_SOURCE="..Source"
 		# echo -e "$(date +%d%b%y.%T) UpdateOTS.sh:${LINENO}  \t unmodsource  DID_IT=$DID_IT $OTS_SOURCE/../${repo_of_line}/${mod_line}Info.xml"
@@ -246,10 +269,12 @@ function updateUserData
 
 
 		#replace TheSupervisorConfiguration with GatewaySupervisorConfiguration for updating
-		sed -i s/TheSupervisorConfiguration/GatewaySupervisorConfiguration/g $USER_DATA/ServiceData/CoreTableInfoNames.dat
+		# -i.otsbak works with GNU and BSD (macOS) sed; plain -i is GNU-only
+		sed -i.otsbak s/TheSupervisorConfiguration/GatewaySupervisorConfiguration/g $USER_DATA/ServiceData/CoreTableInfoNames.dat
 
 		#remove empty whitespace lines
-		sed -i '/^$/d' $USER_DATA/ServiceData/CoreTableInfoNames.dat
+		sed -i.otsbak '/^$/d' $USER_DATA/ServiceData/CoreTableInfoNames.dat
+		rm -f $USER_DATA/ServiceData/CoreTableInfoNames.dat.otsbak
 
 		cat $USER_DATA/ServiceData/CoreTableInfoNames.dat
 		echo
@@ -288,7 +313,7 @@ function updateUserData
 
 		echo -e "$(date +%d%b%y.%T) UpdateOTS.sh:${LINENO}  \t cp OTSDAQ_DIR/data-core/TableInfo/ARTDAQ/*Info.xml $USER_DATA/TableInfo/"
 		cp $LOC_OTS_DIR/data-core/TableInfo/ARTDAQ/*Info.xml $USER_DATA/TableInfo/ 		# undo c++ style comment for Eclipse viewing*/
-		cp $OTS_SOURCE/otsdaq/data-core/TableInfo/ARTDAQ/*Info.xml $USER_DATA/TableInfo/ &>/dev/null 		# undo c++ style comment for Eclipse viewing*/
+		cp $OTS_SOURCE/otsdaq-artdaqinterface/data-core/TableInfo/ARTDAQ/*Info.xml $USER_DATA/TableInfo/ &>/dev/null 		# undo c++ style comment for Eclipse viewing*/
 		echo -e "$(date +%d%b%y.%T) UpdateOTS.sh:${LINENO}  \t cp OTSDAQ_DIR/data-core/TableInfo/BackboneGroup/*Info.xml $USER_DATA/TableInfo/"
 		cp $LOC_OTS_DIR/data-core/TableInfo/BackboneGroup/*Info.xml $USER_DATA/TableInfo/			# undo c++ style comment for Eclipse viewing*/
 		cp $OTS_SOURCE/otsdaq/data-core/TableInfo/BackboneGroup/*Info.xml $USER_DATA/TableInfo/ &>/dev/null			# undo c++ style comment for Eclipse viewing*/
@@ -416,6 +441,10 @@ if [ "$1"  == "--warn" ] || [ "$1"  == "--warnfast" ]; then #warn should be quie
 				echo -e "$(date +%d%b%y.%T) UpdateOTS.sh:${LINENO}  Skipping scd recipes."
 				continue
 			fi
+			if [[ "$repo_dir" == *"../tmp/"* ]]; then
+				echo -e "$(date +%d%b%y.%T) UpdateOTS.sh:${LINENO}  Skipping temporary clones."
+				continue
+			fi
 
 			cd $repo_dir
 			repo_name=$(basename "$repo_dir")
@@ -434,7 +463,7 @@ if [ "$1"  == "--warn" ] || [ "$1"  == "--warnfast" ]; then #warn should be quie
 					#find unmerged branches
 					branch="$(git rev-parse --abbrev-ref HEAD)"
 					if [ "$branch" != "main" ] && [ "$branch" != "develop" ] && [ "$branch" != "HEAD" ]; then
-						if [ -z "$allowed_branch" ] || [ "$allowed_branch" != "$branch" ]; then
+						if [[ " $allowed_branch " != *" $branch "* ]]; then
 							echo -e  " ===|>  WARNING!!! Found unmerged BRANCH in repository ${repo_dir} ==> ${branch}" >&2 #take stderr for warn result
 						fi
 					# else
@@ -448,11 +477,11 @@ if [ "$1"  == "--warn" ] || [ "$1"  == "--warnfast" ]; then #warn should be quie
 				<(git branch --format='%(refname:short)' | grep -v '^(' | sort) \
 				<(git branch -r --format='%(refname:short)' | sed 's|origin/||' | sort) \
 				| paste -sd', ' -)
-			# Warn about local branches not on origin, but ignore the configured allowed branch (if any)
+			# Warn about local branches not on origin, but ignore the configured allowed branches (if any)
 			if [ -n "$missing" ]; then
 				if [ -n "$allowed_branch" ]; then
 					filtered_missing=$(
-						printf '%s\n' "$missing" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | grep -Fxv "$allowed_branch" | paste -sd', ' -
+						printf '%s\n' "$missing" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | grep -Fxv -f <(printf '%s\n' $allowed_branch) | paste -sd', ' -
 					)
 				else
 					filtered_missing="$missing"

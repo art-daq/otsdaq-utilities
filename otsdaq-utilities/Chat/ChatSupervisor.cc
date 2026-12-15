@@ -14,6 +14,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <cinttypes>  // PRIu64/SCNu64: uint64_t is not long on 32-bit ARM
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -76,14 +77,15 @@ ChatSupervisor::~ChatSupervisor(void) { destroy(); }
 void ChatSupervisor::destroy(void) { stopSlackDaemon(); }
 
 //==============================================================================
-void ChatSupervisor::defaultPage(xgi::Input* /* cgiIn */, xgi::Output* out)
+void ChatSupervisor::defaultPage(xgi::Input* in, xgi::Output* out)
 {
 	out->getHTTPResponseHeader().addHeader("Access-Control-Allow-Origin", "*");
 	out->getHTTPResponseHeader().addHeader("Pragma", "no-cache");
 
 	*out << "<!DOCTYPE HTML><html lang='en'><frameset col='100%' row='100%'><frame "
 	        "src='/WebPath/html/Chat.html?urn="
-	     << this->getApplicationDescriptor()->getLocalId() << "'></frameset></html>";
+	     << this->getApplicationDescriptor()->getLocalId()
+	     << getStandAloneDefaultPageParameters(in) << "'></frameset></html>";
 }  //end defaultPage()
 
 //==============================================================================
@@ -122,7 +124,7 @@ void ChatSupervisor::request(const std::string& requestType,
 		    CgiDataUtilities::postData(cgiIn, "lastUpdateIndex");
 		std::string user = CgiDataUtilities::postData(cgiIn, "user");
 		uint64_t    lastUpdateIndex;
-		sscanf(lastUpdateIndexString.c_str(), "%lu", &lastUpdateIndex);
+		sscanf(lastUpdateIndexString.c_str(), "%" SCNu64, &lastUpdateIndex);
 
 		insertChatRefresh(&xmlOut, lastUpdateIndex, user);
 	}
@@ -208,7 +210,7 @@ void ChatSupervisor::insertChatRefresh(HttpXmlDocument*   xmlOut,
 	// return new update index, full chat user list, and new chats!
 
 	char tempStr[50];
-	sprintf(tempStr, "%lu", ChatLastUpdateIndex);
+	sprintf(tempStr, "%" PRIu64, ChatLastUpdateIndex);
 	xmlOut->addTextElementToData("last_update_index", tempStr);
 
 	// get all users
@@ -278,16 +280,12 @@ void ChatSupervisor::newChat(const std::string& chat,
 /// ChatSupervisor::isChatNew()
 ///	return true if chatIndex is older than lastUpdateIndex
 bool ChatSupervisor::isChatOld(uint64_t chatIndex, uint64_t last)
-{
-	return (last - chatIndex < (uint64_t(1) << 62));
-}
+{ return (last - chatIndex < (uint64_t(1) << 62)); }
 
 //==============================================================================
 /// ChatSupervisor::isLastUpdateIndexStale()
 bool ChatSupervisor::isLastUpdateIndexStale(uint64_t last)
-{
-	return ChatLastUpdateIndex != last;
-}
+{ return ChatLastUpdateIndex != last; }
 
 //==============================================================================
 /// ChatSupervisor::incrementAndGetLastUpdate()
@@ -312,7 +310,7 @@ void ChatSupervisor::cleanupExpiredChats()
 		}
 		else
 			break;  // chronological order, so first encountered that is still valid exit
-			        // loop
+	                // loop
 
 	for(uint64_t i = 0; i < ChatUsers_.size(); ++i)
 		if(ChatUsersTime_[i] + CHAT_HISTORY_EXPIRATION_TIME < time(0))  // expired
@@ -322,7 +320,7 @@ void ChatSupervisor::cleanupExpiredChats()
 		}
 		else
 			break;  // chronological order, so first encountered that is still valid exit
-			        // loop
+	                // loop
 }  // end cleanupExpiredChats()
 
 //==============================================================================
@@ -553,7 +551,7 @@ void ChatSupervisor::receiveFromSlack()
 			    }
 		    };
 
-		// Keep OTS chat percent-encoding expected by WebGUI/html/Chat.html convertForClient().
+		// Keep OTS chat percent-encoding expected by otsdaq-utilities-web WebGUI/html/Chat.html convertForClient().
 		replaceAll(user, "&", "%26");
 		replaceAll(user, "<", "%3C");
 		replaceAll(user, ">", "%3E");

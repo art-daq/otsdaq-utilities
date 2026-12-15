@@ -4,13 +4,10 @@ CMakeLists.txt_Dan
 obj
 bin
 *.vcxproj*
-WebGUI/*Path
 .vscode*.tmp
 *.bk
 *.tmp
-WebGUI/js/Debug.js
 *.code-workspace
 spack-build-*
 build-*/
-WebGUI/images/otsdaqIcons/generated/
 _codeql_detected_source_root
