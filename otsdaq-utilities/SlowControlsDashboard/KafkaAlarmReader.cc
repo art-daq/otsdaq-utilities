@@ -429,6 +429,11 @@ void KafkaAlarmReader::handleMessage(const std::string& topic,
 		std::lock_guard<std::mutex> lock(mutex_);
 		Topic_t&                    topicStruct = topics_[topic];
 		++topicStruct.messageCount;
+		// keep the order of the first message of the path, as the Phoebus alarm tree
+		auto configIt             = topicStruct.configs.find(path);
+		config.order              = configIt == topicStruct.configs.end()
+		                                ? topicStruct.nextConfigOrder++
+		                                : configIt->second.order;
 		topicStruct.configs[path] = config;
 	}
 #else
@@ -527,7 +532,8 @@ void KafkaAlarmReader::countBelow(const Topic_t&     topic,
 /// getAlarmTreeJSON
 ///	Returns the rows of the alarm tree in display order (depth first), starting with
 /// 	the root of each alarm configuration: only the children of the open nodes are listed,
-/// 	so the tree is read one level at a time.
+/// 	so the tree is read one level at a time. The children are in the order of the
+/// 	configuration, as in the Phoebus alarm tree (e.g., the order of the imported xml file).
 ///
 ///	Nodes have the alarm count below them that match the filter (same filter as getAlarmsJSON).
 /// 	Unless showAll is true, only the nodes with such alarms (and the alarms) are listed.
@@ -688,26 +694,17 @@ std::string KafkaAlarmReader::getAlarmTreeJSON(
 			if(!expanded)
 				return;
 
-			// most severe first, then by name
+			// in the order of the configuration, as the Phoebus alarm tree
+			//	(Note: every child has a configuration, see the children map)
 			std::vector<const std::string*> visibleChildren;
 			for(const std::string* child : childrenIt->second)
 				if(isVisible(*child))
 					visibleChildren.push_back(child);
-			std::sort(
-			    visibleChildren.begin(),
-			    visibleChildren.end(),
-			    [&](const std::string* a, const std::string* b) {
-				    auto aIt = topic.states.find(*a), bIt = topic.states.find(*b);
-				    const unsigned int aRank = aIt == topic.states.end()
-				                                   ? 0
-				                                   : severityRank(aIt->second.severity);
-				    const unsigned int bRank = bIt == topic.states.end()
-				                                   ? 0
-				                                   : severityRank(bIt->second.severity);
-				    if(aRank != bRank)
-					    return aRank > bRank;
-				    return getPathLeafName(*a) < getPathLeafName(*b);
-			    });
+			std::sort(visibleChildren.begin(),
+			          visibleChildren.end(),
+			          [&](const std::string* a, const std::string* b) {
+				          return topic.configs.at(*a).order < topic.configs.at(*b).order;
+			          });
 			for(const std::string* child : visibleChildren)
 				emit(*child, depth + 1);
 		};  // end emit()
