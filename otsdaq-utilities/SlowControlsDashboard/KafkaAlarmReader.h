@@ -56,7 +56,7 @@ class KafkaAlarmReader
 	std::string						getAlarmsJSON						(const std::string& topicFilter, const std::set<std::string>& severities,
 																		 bool includeAcknowledged, const std::string& textFilter, bool onlyCurrentOk, size_t maxRows,
 																		 const std::function<std::string(const std::string& /*pv*/, const std::string& /*textPv*/, time_t /*alarmTime*/)>& getExtraJSONFields = nullptr); ///< extra fields are added to each alarm
-	/// returns JSON object with the rows (in display order) of the alarm tree, as in the Phoebus alarm tree: only the children of the open nodes are listed
+	/// returns JSON object with the rows (in display order) of the alarm tree, as in the Phoebus alarm tree (same order of the children): only the children of the open nodes are listed
 	std::string						getAlarmTreeJSON					(const std::string& topicFilter, const std::set<std::string>& severities,
 																		 bool includeAcknowledged, const std::string& textFilter, bool onlyCurrentOk, bool showAll,
 																		 const std::set<std::string>& openPaths, bool openRoots, size_t maxRows,
@@ -89,6 +89,7 @@ class KafkaAlarmReader
 		std::string 				description;
 		std::string 				textPv; ///< pv with the text of the alarm, from a pv:// related display (empty if none)
 		bool 						enabled = true;
+		size_t 						order   = 0; ///< of the first configuration message of the path, i.e. the order of the Phoebus alarm tree (of the imported xml)
 	}; //end AlarmConfig_t struct
 
 	struct Topic_t
@@ -97,6 +98,7 @@ class KafkaAlarmReader
 		std::unordered_map<std::string /*path*/, AlarmConfig_t>	configs;
 		bool 						loaded       = false; ///< true once the end of the topic was reached
 		size_t 						messageCount = 0;
+		size_t 						nextConfigOrder = 0; ///< see AlarmConfig_t::order
 		time_t 						lastUpdate   = 0;
 	}; //end Topic_t struct
 
