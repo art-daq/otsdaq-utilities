@@ -108,7 +108,7 @@ int                receive(int          sockfd,
 
 	FD_ZERO(&fileDescriptor_);
 	FD_SET(sockfd, &fileDescriptor_);
-	select(sockfd + 1, &fileDescriptor_, 0, 0, &timeout_);
+	select(sockfd + 1, &fileDescriptor_, nullptr, nullptr, &timeout_);
 
 	int numberOfBytes;
 	if(FD_ISSET(sockfd, &fileDescriptor_))
@@ -396,7 +396,7 @@ void getVectorFromString(const std::string&        inputString,
 		//__COUTV__(lastDelimiter);
 	}
 
-	if(1)  // i != j) //last element check (for case when no concluding ' ' or delimiter)
+	if(true)  // i != j) //last element check (for case when no concluding ' ' or delimiter)
 	{
 		//__COUT__ << "Last element found: " <<
 		//		inputString.substr(i,j-i) << std::endl;
@@ -518,7 +518,7 @@ std::string ots_mm_udp_interface::encodeURIComponent(const std::string& sourceSt
 			retStr += c;
 		else
 		{
-			sprintf(encodeStr, "%%%2.2X", (uint8_t)c);
+			sprintf(encodeStr, "%%%2.2X", static_cast<uint8_t>(c));
 			retStr += encodeStr;
 		}
 	return retStr;

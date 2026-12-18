@@ -39,7 +39,7 @@ SlowControlsDashboardSupervisor::SlowControlsDashboardSupervisor(
 	mkdir(((std::string)(PAGES_PUBLIC_DIRECTORY)).c_str(), 0755);
 	mkdir(((std::string)(PAGES_PRIVATE_DIRECTORY)).c_str(), 0755);
 
-	interface_              = NULL;
+	interface_              = nullptr;
 	alarmNotifyRefreshRate_ = 60;  // seconds
 
 	init();
@@ -268,11 +268,11 @@ void SlowControlsDashboardSupervisor::checkSubscriptions(
 				int refreshRate = 15;  // seconds
 				channelRefreshRates.push_back(refreshRate);
 
-				__COUT__ << "THREAD actual time: " << std::time(NULL)
+				__COUT__ << "THREAD actual time: " << std::time(nullptr)
 				         << "; uidPollTimeMap + 10 * refreshTime: "
 				         << cs->uidPollTimeMap_.at(mapReference->first) + 10 * refreshRate
 				         << " seconds" << __E__;
-				if(std::time(NULL) >
+				if(std::time(nullptr) >
 				   cs->uidPollTimeMap_.at(mapReference->first) + 10 * refreshRate)
 				{
 					try
@@ -416,7 +416,7 @@ void SlowControlsDashboardSupervisor::request(const std::string& requestType,
 
 		__SUP_COUT__ << "User name is " << userInfo.username_ << "." << __E__;
 		__SUP_COUT__ << "User permission level for request '" << requestType << "' is "
-		             << unsigned(userInfo.permissionLevel_)
+		             << static_cast<unsigned>(userInfo.permissionLevel_)
 		             << "(isAdmin=" << (userInfo.isAdmin() ? "Yes" : "No") << ")."
 		             << __E__;
 
@@ -605,7 +605,7 @@ void SlowControlsDashboardSupervisor::Poll(cgicc::Cgicc& /*cgiIn*/,
 	                    channelDependencyLookupMap_
 	                        .end())  // We have their current list of Channel Dependencies
 	{
-		uidPollTimeMap_.at(std::stoi(UID)) = std::time(NULL);
+		uidPollTimeMap_.at(std::stoi(UID)) = std::time(nullptr);
 
 		xmlOut.addTextElementToData(
 		    "JSON", PollChannels_(mapReference->second));  // add to response
@@ -950,9 +950,9 @@ void SlowControlsDashboardSupervisor::AcknowledgeKafkaAlarms(
 		__SUP_SS__
 		    << "Alarms can only be acknowledged by a logged-in user with expert "
 		       "permission level ("
-		    << unsigned(WebUsers::PERMISSION_LEVEL_EXPERT)
+		    << static_cast<unsigned>(WebUsers::PERMISSION_LEVEL_EXPERT)
 		    << "), and not from a read-only supervisor. The permission level of user '"
-		    << userInfo.username_ << "' is " << unsigned(userInfo.permissionLevel_) << "."
+		    << userInfo.username_ << "' is " << static_cast<unsigned>(userInfo.permissionLevel_) << "."
 		    << __E__;
 		__SUP_SS_THROW__;
 	}
@@ -1088,7 +1088,7 @@ void SlowControlsDashboardSupervisor::GetArchiveHistory(cgicc::Cgicc&    cgiIn,
 {
 	const std::string pv =
 	    StringMacros::decodeURIComponent(CgiDataUtilities::getOrPostData(cgiIn, "pv"));
-	const double now  = time(0);
+	const double now  = time(nullptr);
 	double       to   = atof(CgiDataUtilities::getOrPostData(cgiIn, "to").c_str());
 	double       from = atof(CgiDataUtilities::getOrPostData(cgiIn, "from").c_str());
 	if(!(to > 0) || to > now + 60)
@@ -1163,7 +1163,7 @@ struct ChannelCommandRule
 std::string withoutControlCharacters(std::string text)
 {
 	for(auto& c : text)
-		if((unsigned char)c < 0x20 || c == 0x7f)
+		if(static_cast<unsigned char>(c) < 0x20 || c == 0x7f)
 			c = ' ';
 	return text;
 }  // end withoutControlCharacters()
@@ -1172,7 +1172,7 @@ std::string withoutControlCharacters(std::string text)
 /// Returns true if the two values of a channel are the same number or the same text
 bool isSameChannelValue(const std::string& a, const std::string& b)
 {
-	char *       endA = NULL, *endB = NULL;
+	char *       endA = nullptr, *endB = nullptr;
 	const double numberA = strtod(a.c_str(), &endA);
 	const double numberB = strtod(b.c_str(), &endB);
 	if(a.size() && b.size() && *endA == '\0' && *endB == '\0')
@@ -1415,9 +1415,9 @@ void SlowControlsDashboardSupervisor::SetChannelValues(
 		__SUP_SS__
 		    << "Channels can only be commanded by a logged-in user with expert "
 		       "permission level ("
-		    << unsigned(WebUsers::PERMISSION_LEVEL_EXPERT)
+		    << static_cast<unsigned>(WebUsers::PERMISSION_LEVEL_EXPERT)
 		    << "), and not from a read-only supervisor. The permission level of user '"
-		    << userInfo.username_ << "' is " << unsigned(userInfo.permissionLevel_) << "."
+		    << userInfo.username_ << "' is " << static_cast<unsigned>(userInfo.permissionLevel_) << "."
 		    << __E__;
 		__SUP_SS_THROW__;
 	}
@@ -1511,7 +1511,7 @@ std::string SlowControlsDashboardSupervisor::getAlarmLiveJSONFields(
 	if(alarmTexts_.size() > MAX_ALARM_TEXTS)
 		alarmTexts_.clear();  // old alarms, rarely
 	AlarmText_t& alarmText = alarmTexts_[std::make_pair(textPv, alarmTime)];
-	const time_t now       = time(0);
+	const time_t now       = time(nullptr);
 	if(!alarmText.final && !pluginBusy && now - alarmText.checkedAt >= ALARM_TEXT_RETRY_S)
 	{
 		alarmText.checkedAt = now;
@@ -1535,7 +1535,7 @@ std::string SlowControlsDashboardSupervisor::getAlarmLiveJSONFields(
 	{
 		std::string text = alarmText.text;
 		for(auto& c : text)  // control characters are illegal in JSON
-			if((unsigned char)c < 0x20 || c == 0x7f)
+			if(static_cast<unsigned char>(c) < 0x20 || c == 0x7f)
 				c = ' ';
 		json += ",\"alarmText\":\"" + StringMacros::escapeJSONStringEntities(text) +
 		        "\",\"alarmTextTime\":" + std::to_string(alarmText.textTime);
@@ -1587,7 +1587,7 @@ std::string SlowControlsDashboardSupervisor::getLiveJSONFields(const std::string
 	// the value of some PVs (e.g., char records) may have control characters, which are illegal in JSON
 	for(auto* field : {&value, &severity})
 		for(auto& c : *field)
-			if((unsigned char)c < 0x20 || c == 0x7f)
+			if(static_cast<unsigned char>(c) < 0x20 || c == 0x7f)
 				c = ' ';
 
 	return "\"" + prefix + "Value\":\"" + StringMacros::escapeJSONStringEntities(value) +
@@ -1677,7 +1677,7 @@ void SlowControlsDashboardSupervisor::GenerateUID(cgicc::Cgicc& /*cgiIn*/,
 	channelDependencyLookupMap_.insert(
 	    std::pair<int, std::set<std::string>>(++UID_, channelDependencies));
 
-	uidPollTimeMap_.insert(std::pair<int, long int>(UID_, std::time(NULL)));
+	uidPollTimeMap_.insert(std::pair<int, long int>(UID_, std::time(nullptr)));
 
 	__SUP_COUT__ << this->getApplicationDescriptor()->getLocalId() << " NEW UID: " << UID_
 	             << " maps to " << channelDependencies.size() << " channels" << __E__;
@@ -1691,7 +1691,7 @@ void SlowControlsDashboardSupervisor::GenerateUID(cgicc::Cgicc& /*cgiIn*/,
 void SlowControlsDashboardSupervisor::GetList(cgicc::Cgicc& /*cgiIn*/,
                                               HttpXmlDocument& xmlOut)
 {
-	if(interface_ != NULL)
+	if(interface_ != nullptr)
 	{
 		__SUP_COUT__ << "Interface is defined! Attempting to get list!" << __E__;
 		//	__SUP_COUT__ << this->getApplicationDescriptor()->getLocalId() <<
@@ -2108,7 +2108,7 @@ void SlowControlsDashboardSupervisor::listFiles(std::string               innerD
 	baseDir += innerDir;
 	DIR*           dp;
 	struct dirent* dirp;
-	if((dp = opendir(baseDir.c_str())) == NULL)
+	if((dp = opendir(baseDir.c_str())) == nullptr)
 	{
 		__SUP_COUT__ << "[ERROR: " << errno << " ] Couldn't open " << baseDir << "."
 		             << __E__;
@@ -2116,7 +2116,7 @@ void SlowControlsDashboardSupervisor::listFiles(std::string               innerD
 	}
 	else
 	{
-		while((dirp = readdir(dp)) != NULL)
+		while((dirp = readdir(dp)) != nullptr)
 		{
 			if(dirp->d_name != std::string(".") && dirp->d_name != std::string(".."))
 			{

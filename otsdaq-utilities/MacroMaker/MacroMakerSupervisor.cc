@@ -1207,7 +1207,7 @@ try
 
 	__SUP_COUT__ << "User name is " << userInfo.username_ << "." << __E__;
 	__SUP_COUT__ << "User permission level for request '" << requestType << "' is "
-	             << unsigned(userInfo.permissionLevel_) << "." << __E__;
+	             << static_cast<unsigned>(userInfo.permissionLevel_) << "." << __E__;
 
 	// handle request per requestType
 
@@ -1227,7 +1227,7 @@ try
 	if(requestType == "getPermission")
 	{
 		xmlOut.addTextElementToData("Permission",
-		                            std::to_string(unsigned(userInfo.permissionLevel_)));
+		                            std::to_string(static_cast<unsigned>(userInfo.permissionLevel_)));
 		// create macro maker folders for the user (the first time a user authenticates
 		// with macro maker)
 		std::string publicPath = (std::string)MACROS_DB_PATH + "publicMacros/";
@@ -2217,7 +2217,7 @@ void MacroMakerSupervisor::loadMacroNames(
 		while((ent = readdir(dir)) != NULL)
 		{
 			// File name validation check
-			if((unsigned)strlen(ent->d_name) > 4)
+			if(static_cast<unsigned>(strlen(ent->d_name)) > 4)
 			{
 				std::string   line;
 				std::ifstream read(
@@ -2246,7 +2246,7 @@ void MacroMakerSupervisor::loadMacroNames(
 		while((ent = readdir(dir)) != NULL)
 		{
 			// File name validation check
-			if((unsigned)strlen(ent->d_name) > 4)
+			if(static_cast<unsigned>(strlen(ent->d_name)) > 4)
 			{
 				std::string   line;
 				std::ifstream read(
@@ -2286,7 +2286,7 @@ void MacroMakerSupervisor::loadMacros(HttpXmlDocument&   xmldoc,
 		while((ent = readdir(dir)) != NULL)
 		{
 			// File name validation check
-			if((unsigned)strlen(ent->d_name) > 4)
+			if(static_cast<unsigned>(strlen(ent->d_name)) > 4)
 			{
 				std::string   line;
 				std::ifstream read(
@@ -2328,7 +2328,7 @@ void MacroMakerSupervisor::loadMacros(HttpXmlDocument&   xmldoc,
 		while((ent = readdir(dir)) != NULL)
 		{
 			// File name validation check
-			if((unsigned)strlen(ent->d_name) > 4)
+			if(static_cast<unsigned>(strlen(ent->d_name)) > 4)
 			{
 				std::string   line;
 				std::ifstream read(
@@ -4542,7 +4542,6 @@ void MacroMakerSupervisor::runFEMacro(HttpXmlDocument&   xmldoc,
 			// macros should not pay a multi-second discovery penalty.
 			{
 				std::string notDoneTaskID  = rxParameters.getValue("NotDoneTaskID");
-				int         asyncPollCount = 0;
 				useconds_t  pollSleepUs    = 100 * 1000;  //100ms, doubling to 2s cap
 				if(!notDoneTaskID.empty())
 				{
@@ -4550,8 +4549,6 @@ void MacroMakerSupervisor::runFEMacro(HttpXmlDocument&   xmldoc,
 				}
 				while(notDoneTaskID != "")
 				{
-					++asyncPollCount;
-
 					SOAPParameters pollTxParams;
 					pollTxParams.addParameter("Request", "CheckMacro");
 					pollTxParams.addParameter("TaskID", notDoneTaskID);

@@ -372,7 +372,7 @@ try
 					         sourceLastSequenceID
 					             .end() &&  // ensure not first packet received
 					     ((newSequenceId == 0 && sourceLastSequenceID[newSourceId] !=
-					                                 (uint32_t)-1) ||  // wrap around case
+					                                 static_cast<uint32_t>(-1)) ||  // wrap around case
 					      newSequenceId != sourceLastSequenceID[newSourceId] +
 					                           1))  // normal sequence case
 					)
@@ -1040,8 +1040,8 @@ void ConsoleSupervisor::saveCustomCountList()
 	for(auto& customCount : priorityCustomTriggerList_)
 	{
 		fprintf(fp,
-		        (StringMacros::vectorToString(customCount.needleSubstrings, {'*'}) + "\n")
-		            .c_str());
+		        "%s\n",
+		        StringMacros::vectorToString(customCount.needleSubstrings, {'*'}).c_str());
 		fprintf(fp, "%s\n", customCount.action.c_str());
 		fprintf(fp, "%d\n", priority);
 		fprintf(fp, "%zu\n", customCount.triggerOnCount);
@@ -2163,7 +2163,7 @@ void ConsoleSupervisor::insertMessageRefresh(HttpXmlDocument* xmlOut,
 		return;
 
 	// validate lastUpdateCount
-	if(lastUpdateCount > messages_.back().getCount() && lastUpdateCount != (size_t)-1)
+	if(lastUpdateCount > messages_.back().getCount() && lastUpdateCount != static_cast<size_t>(-1))
 	{
 		__SS__ << "Invalid lastUpdateCount: " << lastUpdateCount
 		       << " messagesArray size = " << messages_.back().getCount() << __E__;
@@ -2183,7 +2183,7 @@ void ConsoleSupervisor::insertMessageRefresh(HttpXmlDocument* xmlOut,
 	std::string requestOutOfSyncMsg;
 
 	size_t refreshReadPointer = 0;
-	if(lastUpdateCount != (size_t)-1)
+	if(lastUpdateCount != static_cast<size_t>(-1))
 	{
 		while(refreshReadPointer < messages_.size() &&
 		      messages_[refreshReadPointer].getCount() <= lastUpdateCount)

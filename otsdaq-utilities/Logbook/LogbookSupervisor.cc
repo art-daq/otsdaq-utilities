@@ -64,7 +64,7 @@ int sendmail(const char* to, const char* from, const char* subject, const char* 
 {
 	int   retval   = -1;
 	FILE* mailpipe = popen("/usr/lib/sendmail -t", "w");
-	if(mailpipe != NULL)
+	if(mailpipe != nullptr)
 	{
 		fprintf(mailpipe, "To: %s\n", to);
 		fprintf(mailpipe, "From: %s\n", from);
@@ -120,7 +120,7 @@ void LogbookSupervisor::init(void)
 	// called by constructor
 	//	allSupervisorInfo_.init(getApplicationContext());
 
-	if(1)  // check if LOGBOOK_PATH and subpaths event exist?! (if not, attempt to create)
+	if(true)  // check if LOGBOOK_PATH and subpaths event exist?! (if not, attempt to create)
 	{
 		std::string path = LOGBOOK_PATH;
 		DIR*        dir  = opendir(path.c_str());
@@ -475,7 +475,7 @@ xoap::MessageReference LogbookSupervisor::MakeSystemLogEntry(xoap::MessageRefere
 	}
 	closedir(dir);
 
-	sprintf(dayIndexStr, "%6.6lu", time(0) / (60 * 60 * 24));  // get today's index
+	sprintf(dayIndexStr, "%6.6lu", time(nullptr) / (60 * 60 * 24));  // get today's index
 
 	logPath = logDirPath + "/" + LOGBOOK_FILE_PREFACE + activeCategory_ + "_" +
 	          (std::string)dayIndexStr + LOGBOOK_FILE_EXTENSION;
@@ -496,7 +496,7 @@ xoap::MessageReference LogbookSupervisor::MakeSystemLogEntry(xoap::MessageRefere
 
 	sprintf(fileIndex,
 	        "%lu_%lu",
-	        time(0),
+	        time(nullptr),
 	        clock());  // create unique time label for entry time(0)_clock()
 	logXml.addTextElementToParent(XML_LOGBOOK_ENTRY_TIME, fileIndex, entryEl);
 	logXml.addTextElementToParent(XML_LOGBOOK_ENTRY_CREATOR, "SYSTEM LOG", entryEl);
@@ -619,7 +619,7 @@ bool LogbookSupervisor::validateCategoryName(std::string& exp)
 {
 	if(exp.length() < CATEGORY_NAME_MIN_LENTH || exp.length() > CATEGORY_NAME_MAX_LENTH)
 		return false;
-	for(int i = 0; i < (int)exp.length(); ++i)
+	for(int i = 0; i < static_cast<int>(exp.length()); ++i)
 		if(!((exp[i] >= 'a' && exp[i] <= 'z') || (exp[i] >= 'A' && exp[i] <= 'Z') ||
 		     (exp[i] >= '0' && exp[i] <= '9') || (exp[i] == '-' || exp[i] == '_')))
 		{
@@ -726,7 +726,7 @@ void LogbookSupervisor::createCategory(std::string      category,
 	xercesc::DOMElement* expEl =
 	    expXml.addTextElementToParent(XML_CATEGORY, category, XML_CATEGORY_ROOT);
 	char createTime[20];
-	sprintf(createTime, "%lu", time(0));
+	sprintf(createTime, "%lu", time(nullptr));
 	expXml.addTextElementToParent(XML_CATEGORY_CREATE, createTime, expEl);
 	expXml.addTextElementToParent(XML_CATEGORY_CREATOR, creator, expEl);
 	expXml.saveXmlDocument((std::string)LOGBOOK_CATEGORY_LIST_PATH);
@@ -879,7 +879,7 @@ void LogbookSupervisor::removeCategory(std::string      category,
 	}
 	fprintf(fp,
 	        "%s -- %s Category removed by %s.\n",
-	        asctime(localtime(&((time_t const&)(time(0))))),
+	        asctime(localtime(&((time_t const&)(time(nullptr))))),
 	        category.c_str(),
 	        remover.c_str());
 	fclose(fp);
@@ -1030,9 +1030,9 @@ void LogbookSupervisor::refreshLogbook(time_t              date,
 	if(xmlOut)
 		xmlOut->addTextElementToData(XML_STATUS, "1");  // for success
 	if(out)
-		*out << __COUT_HDR_FL__ << "Today: " << time(0) / (60 * 60 * 24) << std::endl;
+		*out << __COUT_HDR_FL__ << "Today: " << time(nullptr) / (60 * 60 * 24) << std::endl;
 
-	sprintf(dayIndexStr, "%lu", time(0) / (60 * 60 * 24) - mostRecentDayIndex_);
+	sprintf(dayIndexStr, "%lu", time(nullptr) / (60 * 60 * 24) - mostRecentDayIndex_);
 	if(xmlOut)
 		xmlOut->addTextElementToData(XML_MOST_RECENT_DAY,
 		                             dayIndexStr);  // send most recent day index
@@ -1074,7 +1074,7 @@ void LogbookSupervisor::cleanUpPreviews()
 				}
 			sscanf(entry->d_name, "%li", &dirCreateTime);
 
-			if((time(0) - dirCreateTime) > LOGBOOK_PREVIEW_EXPIRATION_TIME)
+			if((time(nullptr) - dirCreateTime) > LOGBOOK_PREVIEW_EXPIRATION_TIME)
 			{
 				__COUT__ << "Expired" << std::endl;
 
@@ -1113,7 +1113,7 @@ void LogbookSupervisor::savePostPreview(std::string&                        subj
 	char fileIndex[40];
 	sprintf(fileIndex,
 	        "%lu_%lu",
-	        time(0),
+	        time(nullptr),
 	        clock());  // create unique time label for entry time(0)_clock()
 	std::string previewPath = (std::string)LOGBOOK_PATH +
 	                          (std::string)LOGBOOK_PREVIEWS_PATH + (std::string)fileIndex;
@@ -1249,7 +1249,7 @@ void LogbookSupervisor::movePreviewEntry(std::string previewNumber,
 		closedir(dir);
 
 		char dayIndexStr[20];
-		sprintf(dayIndexStr, "%6.6lu", time(0) / (60 * 60 * 24));  // get today's index
+		sprintf(dayIndexStr, "%6.6lu", time(nullptr) / (60 * 60 * 24));  // get today's index
 
 		logPath = logDirPath + "/" + LOGBOOK_FILE_PREFACE + activeCategory_ + "_" +
 		          (std::string)dayIndexStr + LOGBOOK_FILE_EXTENSION;
@@ -1407,7 +1407,7 @@ void LogbookSupervisor::hideLogbookEntry(const std::string& entryId,
 		    entryParentEl);  // add hidden parent with value "1"
 		logXml.addTextElementToParent(
 		    XML_LOGBOOK_ENTRY_HIDER, hider, hiddenParentEl);  // hider
-		sprintf(dayIndexStr, "%lu", time(0));
+		sprintf(dayIndexStr, "%lu", time(nullptr));
 		logXml.addTextElementToParent(
 		    XML_LOGBOOK_ENTRY_HIDDEN_TIME, dayIndexStr, hiddenParentEl);  // hide time
 	}

@@ -247,14 +247,14 @@ void ChatSupervisor::newUser(const std::string& user)
 	for(uint64_t i = 0; i < ChatUsers_.size(); ++i)
 		if(ChatUsers_[i] == user)
 		{
-			ChatUsersTime_[i] = time(0);  // update time
+			ChatUsersTime_[i] = time(nullptr);  // update time
 			return;                       // do not add new if found
 		}
 
 	__COUT__ << "New user: " << user << std::endl;
 	// add and increment
 	ChatUsers_.push_back(user);
-	ChatUsersTime_.push_back(time(0));
+	ChatUsersTime_.push_back(time(nullptr));
 	newChat(user + " joined the chat.",
 	        "ots");  // add status message to chat, increment update
 }  // end newUser()
@@ -270,7 +270,7 @@ void ChatSupervisor::newChat(const std::string& chat,
 	ChatHistoryEntry_.push_back(chat);
 	ChatHistoryAuthor_.push_back(user);
 	ChatHistoryType_.push_back(type);
-	ChatHistoryTime_.push_back(time(0));
+	ChatHistoryTime_.push_back(time(nullptr));
 	ChatHistoryIndex_.push_back(incrementAndGetLastUpdate());
 	if(enableSlackChat && !fromSlack)
 		sendToSlack(user, chat);
@@ -280,7 +280,7 @@ void ChatSupervisor::newChat(const std::string& chat,
 /// ChatSupervisor::isChatNew()
 ///	return true if chatIndex is older than lastUpdateIndex
 bool ChatSupervisor::isChatOld(uint64_t chatIndex, uint64_t last)
-{ return (last - chatIndex < (uint64_t(1) << 62)); }
+{ return (last - chatIndex < (static_cast<uint64_t>(1) << 62)); }
 
 //==============================================================================
 /// ChatSupervisor::isLastUpdateIndexStale()
@@ -303,7 +303,7 @@ void ChatSupervisor::cleanupExpiredChats()
 {
 	for(uint64_t i = 0; i < ChatHistoryEntry_.size(); ++i)
 		if(i >= CHAT_HISTORY_MAX_ENTRIES ||
-		   ChatHistoryTime_[i] + CHAT_HISTORY_EXPIRATION_TIME < time(0))  // expired
+		   ChatHistoryTime_[i] + CHAT_HISTORY_EXPIRATION_TIME < time(nullptr))  // expired
 		{
 			removeChatHistoryEntry(i);
 			--i;  // rewind loop
@@ -313,7 +313,7 @@ void ChatSupervisor::cleanupExpiredChats()
 	                // loop
 
 	for(uint64_t i = 0; i < ChatUsers_.size(); ++i)
-		if(ChatUsersTime_[i] + CHAT_HISTORY_EXPIRATION_TIME < time(0))  // expired
+		if(ChatUsersTime_[i] + CHAT_HISTORY_EXPIRATION_TIME < time(nullptr))  // expired
 		{
 			removeChatUserEntry(i);
 			--i;  // rewind loop

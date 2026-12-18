@@ -129,7 +129,7 @@ void ConfigurationGUISupervisor::init(void)
 	{
 		// Wizard mode: the ots launch script waits on the wiz alive-file, and that
 		// file must mean "the Config GUI is usable," so the pre-load stays synchronous.
-		refreshUserSession("" /* userInfo.username_ */, 1);  // (refresh == "1"));
+		refreshUserSession("" /* userInfo.username_ */, true);  // (refresh == "1"));
 
 		__SUP_COUT_INFO__
 		    << "After successful Config GUI init, marking alive for wiz mode!" << __E__;
@@ -150,7 +150,7 @@ void ConfigurationGUISupervisor::init(void)
 		std::thread([this]() {
 			try
 			{
-				refreshUserSession("" /* userInfo.username_ */, 1);  // (refresh == "1"));
+				refreshUserSession("" /* userInfo.username_ */, true);  // (refresh == "1"));
 				__SUP_COUT__ << "First-user Configuration Manager pre-load complete."
 				             << __E__;
 			}
@@ -342,7 +342,7 @@ try
 	__COUTTV__(userInfo.username_);
 	__COUTTV__(cfgMgr->getUsername());
 
-	if(0)  //for debugging/optimizing cache resets!
+	if(false)  //for debugging/optimizing cache resets!
 	{
 		const GroupInfo& groupInfo = cfgMgr->getGroupInfo("MC2TriggerContext");
 		const std::set<TableGroupKey>& sortedKeys = groupInfo.getKeys();  // rename
@@ -2210,13 +2210,13 @@ try
 
 		cfgMgr->loadTableGroup(rootGroupName,
 		                       rootGroupKey,
-		                       0,
+		                       false,
 		                       &rootGroupMemberMap,
-		                       0,
-		                       0,
-		                       0,
-		                       0,
-		                       0,      // defaults
+		                       nullptr,
+		                       nullptr,
+		                       nullptr,
+		                       nullptr,
+		                       nullptr,      // defaults
 		                       true);  // doNotLoadMember
 
 		const std::string& groupType = cfgMgr->getTypeNameOfGroup(rootGroupMemberMap);
@@ -2308,13 +2308,13 @@ try
 		std::map<std::string /*name*/, TableVersion /*version*/> memberMap;
 		cfgMgr->loadTableGroup(group.first,
 		                       group.second,
-		                       0,
+		                       false,
 		                       &memberMap,
-		                       0,
-		                       0,
+		                       nullptr,
+		                       nullptr,
 		                       &groupComment,
-		                       0,
-		                       0,  // mostly defaults
+		                       nullptr,
+		                       nullptr,  // mostly defaults
 		                       true /*doNotLoadMember*/);
 
 		__SUP_COUTV__(StringMacros::mapToString(memberMap));
@@ -2499,13 +2499,13 @@ try
 		                       groupKey,
 		                       false /*doActivate*/,
 		                       returnMemberMap,
-		                       0 /*progressBar*/,
+		                       nullptr /*progressBar*/,
 		                       accumulatedErrors,
-		                       doGetGroupInfo ? &groupComment : 0,
-		                       doGetGroupInfo ? &groupAuthor : 0,
-		                       doGetGroupInfo ? &tableGroupCreationTime : 0,
+		                       doGetGroupInfo ? &groupComment : nullptr,
+		                       doGetGroupInfo ? &groupAuthor : nullptr,
+		                       doGetGroupInfo ? &tableGroupCreationTime : nullptr,
 		                       false /*doNotLoadMembers*/,
-		                       doGetGroupInfo ? &groupType : 0);
+		                       doGetGroupInfo ? &groupType : nullptr);
 
 		if(doGetGroupInfo)
 		{
@@ -2663,7 +2663,7 @@ void ConfigurationGUISupervisor::handleFillCreateTreeNodeRecordsXML(
 	                     modifiedTables,
 	                     true /* refresh all */,
 	                     false /* getGroupInfo */,
-	                     0 /* returnMemberMap */,
+	                     nullptr /* returnMemberMap */,
 	                     false /* outputActiveTables */);
 
 	try
@@ -2876,7 +2876,7 @@ void ConfigurationGUISupervisor::handleFillDeleteTreeNodeRecordsXML(
 	                     modifiedTables,
 	                     true /* refresh all */,
 	                     false /* getGroupInfo */,
-	                     0 /* returnMemberMap */,
+	                     nullptr /* returnMemberMap */,
 	                     false /* outputActiveTables */);
 
 	try
@@ -3005,7 +3005,7 @@ void ConfigurationGUISupervisor::handleFillRenameTreeNodeRecordsXML(
 	                     modifiedTables,
 	                     true /* refresh all */,
 	                     false /* getGroupInfo */,
-	                     0 /* returnMemberMap */,
+	                     nullptr /* returnMemberMap */,
 	                     false /* outputActiveTables */);
 
 	try
@@ -3139,7 +3139,7 @@ void ConfigurationGUISupervisor::handleFillCopyTreeNodeRecordsXML(
 	                     modifiedTables,
 	                     true /* refresh all */,
 	                     false /* getGroupInfo */,
-	                     0 /* returnMemberMap */,
+	                     nullptr /* returnMemberMap */,
 	                     false /* outputActiveTables */);
 
 	try
@@ -3265,7 +3265,7 @@ void ConfigurationGUISupervisor::handleFillSetTreeNodeFieldValuesXML(
 	                     modifiedTables,
 	                     true /* refresh all */,
 	                     false /* getGroupInfo */,
-	                     0 /* returnMemberMap */,
+	                     nullptr /* returnMemberMap */,
 	                     false /* outputActiveTables */);
 
 	// for each field
@@ -3982,13 +3982,13 @@ void ConfigurationGUISupervisor::handleFillTreeViewXML(
 		                       diffGroupKey,
 		                       false /*doActivate*/,
 		                       &diffMemberMap,
-		                       0 /*progressBar*/,
-		                       0 /*accumulateErrors*/,
-		                       0 /*groupComment*/,
-		                       0 /*groupAuthor*/,
-		                       0 /*groupCreationTime*/,
+		                       nullptr /*progressBar*/,
+		                       nullptr /*accumulateErrors*/,
+		                       nullptr /*groupComment*/,
+		                       nullptr /*groupAuthor*/,
+		                       nullptr /*groupCreationTime*/,
 		                       false /*doNotLoadMember*/,
-		                       0  //groupTypeString
+		                       nullptr  //groupTypeString
 		);
 
 		for(auto& activeTable : cfgMgr->getActiveVersions())
@@ -4193,7 +4193,7 @@ void ConfigurationGUISupervisor::handleFillTreeViewXML(
 			std::string accumulateTreeErrs;
 
 			if(usingActiveGroups)
-				rootMap = cfgMgr->getChildren(0, &accumulateTreeErrs);
+				rootMap = cfgMgr->getChildren(nullptr, &accumulateTreeErrs);
 			else
 				rootMap = cfgMgr->getChildren(&memberMap, &accumulateTreeErrs);
 
@@ -4889,13 +4889,13 @@ try
 		                       groupAKeyContext,
 		                       false /*doActivate*/,
 		                       &memberMapAContext,
-		                       0 /*progressBar*/,
-		                       0 /*accumulateErrors*/,
-		                       0 /*groupComment*/,
-		                       0 /*groupAuthor*/,
-		                       0 /*groupCreationTime*/,
+		                       nullptr /*progressBar*/,
+		                       nullptr /*accumulateErrors*/,
+		                       nullptr /*groupComment*/,
+		                       nullptr /*groupAuthor*/,
+		                       nullptr /*groupCreationTime*/,
 		                       false /*doNotLoadMember*/,
-		                       0  //groupTypeString
+		                       nullptr  //groupTypeString
 		);
 		__SUP_COUTV__(StringMacros::mapToString(memberMapAContext));
 
@@ -4903,13 +4903,13 @@ try
 		                       groupBKeyContext,
 		                       false /*doActivate*/,
 		                       &memberMapBContext,
-		                       0 /*progressBar*/,
-		                       0 /*accumulateErrors*/,
-		                       0 /*groupComment*/,
-		                       0 /*groupAuthor*/,
-		                       0 /*groupCreationTime*/,
+		                       nullptr /*progressBar*/,
+		                       nullptr /*accumulateErrors*/,
+		                       nullptr /*groupComment*/,
+		                       nullptr /*groupAuthor*/,
+		                       nullptr /*groupCreationTime*/,
 		                       false /*doNotLoadMember*/,
-		                       0  //groupTypeString
+		                       nullptr  //groupTypeString
 		);
 
 		__SUP_COUTV__(StringMacros::mapToString(memberMapBContext));
@@ -4922,13 +4922,13 @@ try
 		                       groupAKeyConfig,
 		                       false /*doActivate*/,
 		                       &memberMapAConfig,
-		                       0 /*progressBar*/,
-		                       0 /*accumulateErrors*/,
-		                       0 /*groupComment*/,
-		                       0 /*groupAuthor*/,
-		                       0 /*groupCreationTime*/,
+		                       nullptr /*progressBar*/,
+		                       nullptr /*accumulateErrors*/,
+		                       nullptr /*groupComment*/,
+		                       nullptr /*groupAuthor*/,
+		                       nullptr /*groupCreationTime*/,
 		                       false /*doNotLoadMember*/,
-		                       0  //groupTypeString
+		                       nullptr  //groupTypeString
 		);
 		__SUP_COUTV__(StringMacros::mapToString(memberMapAConfig));
 
@@ -4936,13 +4936,13 @@ try
 		                       groupBKeyConfig,
 		                       false /*doActivate*/,
 		                       &memberMapBConfig,
-		                       0 /*progressBar*/,
-		                       0 /*accumulateErrors*/,
-		                       0 /*groupComment*/,
-		                       0 /*groupAuthor*/,
-		                       0 /*groupCreationTime*/,
+		                       nullptr /*progressBar*/,
+		                       nullptr /*accumulateErrors*/,
+		                       nullptr /*groupComment*/,
+		                       nullptr /*groupAuthor*/,
+		                       nullptr /*groupCreationTime*/,
 		                       false /*doNotLoadMember*/,
-		                       0  //groupTypeString
+		                       nullptr  //groupTypeString
 		);
 
 		__SUP_COUTV__(StringMacros::mapToString(memberMapBConfig));
@@ -5139,7 +5139,7 @@ try
 		mkdir((mergeReportBasePath + mergeReportPath).c_str(), 0755);
 
 		mergeReportPath +=
-		    "merge_" + std::to_string(time(0)) + "_" + std::to_string(clock()) + ".txt";
+		    "merge_" + std::to_string(time(nullptr)) + "_" + std::to_string(clock()) + ".txt";
 		__SUP_COUTV__(mergeReportPath);
 
 		FILE* fp = fopen((mergeReportBasePath + mergeReportPath).c_str(), "w");
@@ -5211,7 +5211,7 @@ try
 	                     modifiedTables,
 	                     true /* refresh all */,
 	                     false /* getGroupInfo */,
-	                     0 /* returnMemberMap */,
+	                     nullptr /* returnMemberMap */,
 	                     false /* outputActiveTables */);
 
 	TableEditStruct planTable(IterateTable::PLAN_TABLE,
@@ -5270,7 +5270,7 @@ try
 		    loopTable.tableView_->findCol(IterateTable::macroDimLoopCols_.ParamLink_);
 		unsigned int loopParamLinkGroupIdCol = loopTable.tableView_->findCol(
 		    IterateTable::macroDimLoopCols_.ParamLinkGroupID_);
-		unsigned int loopStepLabelCol = (unsigned int)-1;
+		unsigned int loopStepLabelCol = static_cast<unsigned int>(-1);
 		try  // StepLabel column may be missing from older table versions
 		{
 			loopStepLabelCol =
@@ -5725,7 +5725,7 @@ try
 							    std::to_string(li), lrow, loopPriorityCol);
 							loopTable.tableView_->setValueAsString(
 							    "1", lrow, loopNumIterCol);
-							if(loopStepLabelCol != (unsigned int)-1)
+							if(loopStepLabelCol != static_cast<unsigned int>(-1))
 								loopTable.tableView_->setURIEncodedValue(
 								    label, lrow, loopStepLabelCol);
 							loopTable.tableView_->setValueAsString(
@@ -6463,7 +6463,7 @@ try
 					catch(...)  // ignore not found error
 					{
 					}
-					if(row == (unsigned int)-1)  // if row not found then add a row
+					if(row == static_cast<unsigned int>(-1))  // if row not found then add a row
 					{
 						__SUP_COUT__ << "New link UID '" << newLinkId
 						             << "' was not found, so attempting to change UID of "
@@ -6507,7 +6507,7 @@ try
 						    newValue.substr(csvIndexStart, csvIndex - csvIndexStart));
 						__SUP_COUT__ << "memberUIDs: " << memberUIDs.back() << __E__;
 					} while(csvIndex !=
-					        (unsigned int)std::string::npos);  // no more commas
+					        static_cast<unsigned int>(std::string::npos));  // no more commas
 
 					// for each row,
 					//	check if should be in group
@@ -6611,7 +6611,7 @@ try
 				// created. Blocked because its hard to detect if changes were recently
 				// made (one idea: to check if all other values are defaults, to assume it
 				// was just created)
-				if(0 && !changed && !secondaryChanged && !defaultIsInGroup)
+				if(false && !changed && !secondaryChanged && !defaultIsInGroup)
 				{
 					__SUP_SS__ << "Link to table '" << newTable << "', linkID '"
 					           << newLinkId
@@ -6623,7 +6623,7 @@ try
 
 				return;  // exit since table inits were already tested
 			}
-			else if(0 && !changed)  // '0 &&' to block error message because sometimes
+			else if(false && !changed)  // '0 &&' to block error message because sometimes
 			                        // things get setup twice depending on the path of the
 			                        // user (e.g. when editing links in tree-view)
 			{  // '0 &&' to block error message also because versions are temporary at
@@ -6739,7 +6739,7 @@ try
 
 	const std::map<std::string, TableInfo>& allTableInfo = cfgMgr->getAllTableInfo(
 	    allowIllegalColumns /* if allowIllegalColumns, then also refresh */,
-	    allowIllegalColumns ? &accumulatedErrors : 0,
+	    allowIllegalColumns ? &accumulatedErrors : nullptr,
 	    tableName);  // filter errors by tableName
 
 	TableBase* table = cfgMgr->getTableByName(tableName);
@@ -6973,7 +6973,7 @@ try
 
 	std::vector<TableViewColumnInfo> colInfo = tableViewPtr->getColumnsInfo();
 
-	for(int i = 0; i < (int)colInfo.size(); ++i)  // column headers and types
+	for(int i = 0; i < static_cast<int>(colInfo.size()); ++i)  // column headers and types
 	{
 		xmlOut.addTextElementToParent("ColumnHeader", colInfo[i].getName(), parentEl);
 		xmlOut.addTextElementToParent("ColumnType", colInfo[i].getType(), parentEl);
@@ -7019,8 +7019,8 @@ try
 
 	parentEl = xmlOut.addTextElementToData("CurrentVersionRows", "");
 
-	int numRows = (int)tableViewPtr->getNumberOfRows();
-	int numCols = (int)tableViewPtr->getNumberOfColumns();
+	int numRows = static_cast<int>(tableViewPtr->getNumberOfRows());
+	int numCols = static_cast<int>(tableViewPtr->getNumberOfColumns());
 
 	for(int c = 0; c < numCols; ++c)
 	{
@@ -7136,7 +7136,7 @@ ConfigurationManagerRW* ConfigurationGUISupervisor::refreshUserSession(
 	              << " ... Total Session Count: " << userConfigurationManagers_.size()
 	              << " refresh=" << refresh << __E__;
 
-	time_t now = time(0);
+	time_t now = time(nullptr);
 
 	// create new table mgr if not one for active session index
 
@@ -7151,7 +7151,7 @@ ConfigurationManagerRW* ConfigurationGUISupervisor::refreshUserSession(
 	   userConfigurationManagers_.find(preLoadCfgMgrName) !=
 	       userConfigurationManagers_.end())
 	{
-		__SUP_COUT__ << "Using pre-loaded Configuration Manager. time=" << time(0) << " "
+		__SUP_COUT__ << "Using pre-loaded Configuration Manager. time=" << time(nullptr) << " "
 		             << clock() << " Setting author from "
 		             << userConfigurationManagers_.at(preLoadCfgMgrName)->getUsername()
 		             << " to " << username << __E__;
@@ -7173,7 +7173,7 @@ ConfigurationManagerRW* ConfigurationGUISupervisor::refreshUserSession(
 
 	if(userConfigurationManagers_.find(mapKey) == userConfigurationManagers_.end())
 	{
-		__SUP_COUT__ << "Creating new Configuration Manager. time=" << time(0) << " "
+		__SUP_COUT__ << "Creating new Configuration Manager. time=" << time(nullptr) << " "
 		             << clock() << __E__;
 		userConfigurationManagers_[mapKey] = new ConfigurationManagerRW(username);
 
@@ -7184,7 +7184,7 @@ ConfigurationManagerRW* ConfigurationGUISupervisor::refreshUserSession(
 		{
 			userConfigurationManagers_[mapKey]->getAllTableInfo(
 			    true /* refresh */,  // load empty instance of everything important
-			    0 /* accumulatedWarnings */,
+			    nullptr /* accumulatedWarnings */,
 			    "" /* errorFilterName */,
 			    true /* getGroupKeys */,
 			    false /* getGroupInfo */,
@@ -7215,7 +7215,7 @@ ConfigurationManagerRW* ConfigurationGUISupervisor::refreshUserSession(
 		__SUP_COUT__ << "Refreshing all table info." << __E__;
 		userConfigurationManagers_[mapKey]->getAllTableInfo(
 		    true /* refresh */,
-		    0 /* accumulatedWarnings */,
+		    nullptr /* accumulatedWarnings */,
 		    "" /* errorFilterName */,
 		    false /* getGroupKeys */,
 		    false /* getGroupInfo */,
@@ -7223,7 +7223,7 @@ ConfigurationManagerRW* ConfigurationGUISupervisor::refreshUserSession(
 	}
 	__SUP_COUTT__ << "Configuration Manager for author="
 	              << userConfigurationManagers_[mapKey]->getUsername()
-	              << " ready. time=" << time(0) << " " << clock() << " runTimeSeconds()="
+	              << " ready. time=" << time(nullptr) << " " << clock() << " runTimeSeconds()="
 	              << userConfigurationManagers_[mapKey]->runTimeSeconds() << __E__;
 
 	// update active sessionIndex last use time
@@ -7704,7 +7704,7 @@ try
 			{
 			}
 
-			if(row == (unsigned int)-1)  // if row not found then add a row
+			if(row == static_cast<unsigned int>(-1))  // if row not found then add a row
 			{
 				localIsDifferent = true;
 				row              = configView->addRow();
@@ -7740,7 +7740,7 @@ try
 				    row,
 				    configView->findCol(TableViewColumnInfo::COL_NAME_AUTHOR));
 				configView->setValue(
-				    time(0),
+				    time(nullptr),
 				    row,
 				    configView->findCol(TableViewColumnInfo::COL_NAME_CREATION));
 				isDifferent = true;
@@ -7894,7 +7894,7 @@ try
 		catch(...)
 		{
 		}
-		if(row == (unsigned int)-1)  // if row not found then add a row
+		if(row == static_cast<unsigned int>(-1))  // if row not found then add a row
 		{
 			isDifferent = true;
 			row         = configView->addRow();
@@ -7931,7 +7931,7 @@ try
 			configView->setValue(
 			    author, row, configView->findCol(TableViewColumnInfo::COL_NAME_AUTHOR));
 			configView->setValue(
-			    time(0),
+			    time(nullptr),
 			    row,
 			    configView->findCol(TableViewColumnInfo::COL_NAME_CREATION));
 		}
@@ -8064,11 +8064,11 @@ try
 		                       groupKey,
 		                       false /*doActivate*/,
 		                       &memberMap,
-		                       0,
-		                       0,
-		                       0,
-		                       0,
-		                       0,  // defaults
+		                       nullptr,
+		                       nullptr,
+		                       nullptr,
+		                       nullptr,
+		                       nullptr,  // defaults
 		                       true /*doNotLoadMember*/);
 	}
 	catch(...)
@@ -8107,7 +8107,7 @@ try
 		catch(...)
 		{
 		}
-		if(row == (unsigned int)-1)  // if row not found then add a row
+		if(row == static_cast<unsigned int>(-1))  // if row not found then add a row
 		{
 			thisMemberIsDifferent = true;
 			row                   = configView->addRow();
@@ -8144,7 +8144,7 @@ try
 			configView->setValue(
 			    author, row, configView->findCol(TableViewColumnInfo::COL_NAME_AUTHOR));
 			configView->setValue(
-			    time(0),
+			    time(nullptr),
 			    row,
 			    configView->findCol(TableViewColumnInfo::COL_NAME_CREATION));
 		}
@@ -8271,9 +8271,9 @@ void ConfigurationGUISupervisor::handleGroupAliasesXML(HttpXmlDocument&        x
 				cfgMgr->loadTableGroup(groupName,
 				                       TableGroupKey(groupKey),
 				                       false /* doActivate */,
-				                       0 /* groupMembers */,
-				                       0 /* progressBar */,
-				                       0 /* accumulatedWarnings */,
+				                       nullptr /* groupMembers */,
+				                       nullptr /* progressBar */,
+				                       nullptr /* accumulatedWarnings */,
 				                       &groupComment,
 				                       &groupAuthor,
 				                       &groupCreateTime,
@@ -8624,7 +8624,7 @@ void ConfigurationGUISupervisor::handleTableGroupsXML(HttpXmlDocument&        xm
 		    << "Group Info cache appears empty or stale. Attempting to regenerate..."
 		    << __E__;
 		cfgMgr->getAllTableInfo(true /*refresh*/,
-		                        0 /* accumulatedWarnings */,
+		                        nullptr /* accumulatedWarnings */,
 		                        "" /* errorFilterName */,
 		                        true /* getGroupKeys */,
 		                        true /* getGroupInfo */,
@@ -8711,13 +8711,13 @@ void ConfigurationGUISupervisor::handleTableGroupsXML(HttpXmlDocument&        xm
 				{
 					cfgMgr->loadTableGroup(groupName,
 					                       keyInSet,
-					                       0,
-					                       0,
-					                       0,
-					                       0,
+					                       false,
+					                       nullptr,
+					                       nullptr,
+					                       nullptr,
 					                       &groupComment,
-					                       0,
-					                       0,  // mostly defaults
+					                       nullptr,
+					                       nullptr,  // mostly defaults
 					                       true /*doNotLoadMembers*/,
 					                       &groupTypeString);
 				}
@@ -8856,7 +8856,7 @@ void ConfigurationGUISupervisor::handleTablesXML(HttpXmlDocument&        xmlOut,
 		__SUP_COUT__ << "Table Info cache appears empty. Attempting to regenerate."
 		             << __E__;
 		cfgMgr->getAllTableInfo(true /*refresh*/,
-		                        0 /* accumulatedWarnings */,
+		                        nullptr /* accumulatedWarnings */,
 		                        "" /* errorFilterName */,
 		                        false /* getGroupKeys */,
 		                        false /* getGroupInfo */,
@@ -9014,7 +9014,7 @@ void ConfigurationGUISupervisor::handleTablesXML(HttpXmlDocument&        xmlOut,
 				allVersionsFiltered = false;
 				++diagNumVersionsMatched;
 
-				if(lo == size_t(-1))  //establish start of potential span
+				if(lo == static_cast<size_t>(-1))  //establish start of potential span
 				{
 					hi = lo = keyInOrder.version();
 					continue;
@@ -9036,7 +9036,7 @@ void ConfigurationGUISupervisor::handleTablesXML(HttpXmlDocument&        xmlOut,
 				hi = lo = keyInOrder.version();
 			}
 
-			if(lo != size_t(-1))  //check if last one to do!
+			if(lo != static_cast<size_t>(-1))  //check if last one to do!
 			{
 				if(lo == hi)  //single value
 					xmlOut.addNumberElementToParent("Version", lo, configEl);
@@ -10002,11 +10002,11 @@ void ConfigurationGUISupervisor::handleSearchFieldInGroupXML(
 				                       groupKey,
 				                       false /*doActivate*/,
 				                       &memberMap,
-				                       0 /*progressBar*/,
-				                       0 /*accumulateErrors*/,
-				                       0 /*groupComment*/,
-				                       0 /*groupAuthor*/,
-				                       0 /*groupCreationTime*/,
+				                       nullptr /*progressBar*/,
+				                       nullptr /*accumulateErrors*/,
+				                       nullptr /*groupComment*/,
+				                       nullptr /*groupAuthor*/,
+				                       nullptr /*groupCreationTime*/,
 				                       true /*doNotLoadMembers*/);
 
 				// Process each table in the group
@@ -10362,15 +10362,15 @@ void ConfigurationGUISupervisor::handleGroupDiff(
 		    groupKey,
 		    false /*doActivate*/,
 		    &memberMap /*groupMembers*/,
-		    0 /*progressBar*/,
+		    nullptr /*progressBar*/,
 		    &accumulateErrors /*accumulateErrors*/,
-		    0 /*groupComment*/,
-		    0 /*groupAuthor*/,
-		    0 /*groupCreationTime*/,
+		    nullptr /*groupComment*/,
+		    nullptr /*groupAuthor*/,
+		    nullptr /*groupCreationTime*/,
 		    false /*doNotLoadMember*/,
 		    (diffKey.isInvalid()
 		         ? &groupType
-		         : 0));  //for specified diff group (not active), do not need groupType
+		         : nullptr));  //for specified diff group (not active), do not need groupType
 
 		__SUP_COUTV__(StringMacros::mapToString(memberMap));
 
@@ -10408,11 +10408,11 @@ void ConfigurationGUISupervisor::handleGroupDiff(
 			                       activeGroups.at(groupType).second,
 			                       false /*doActivate*/,
 			                       &diffMemberMap /*groupMembers*/,
-			                       0 /*progressBar*/,
+			                       nullptr /*progressBar*/,
 			                       &accumulateErrors /*accumulateErrors*/,
-			                       0 /*groupComment*/,
-			                       0 /*groupAuthor*/,
-			                       0 /*groupCreationTime*/,
+			                       nullptr /*groupComment*/,
+			                       nullptr /*groupAuthor*/,
+			                       nullptr /*groupCreationTime*/,
 			                       false /*doNotLoadMember*/);
 
 			diffReport << "\n\n"
@@ -10433,11 +10433,11 @@ void ConfigurationGUISupervisor::handleGroupDiff(
 			                       diffKey,
 			                       false /*doActivate*/,
 			                       &diffMemberMap /*groupMembers*/,
-			                       0 /*progressBar*/,
+			                       nullptr /*progressBar*/,
 			                       &accumulateErrors /*accumulateErrors*/,
-			                       0 /*groupComment*/,
-			                       0 /*groupAuthor*/,
-			                       0 /*groupCreationTime*/,
+			                       nullptr /*groupComment*/,
+			                       nullptr /*groupAuthor*/,
+			                       nullptr /*groupCreationTime*/,
 			                       false /*doNotLoadMember*/);
 
 			diffReport << "\n\n"
@@ -10694,7 +10694,7 @@ void ConfigurationGUISupervisor::handleTableDiff(HttpXmlDocument&        xmlOut,
 ///		test activation of context group
 void ConfigurationGUISupervisor::testXDAQContext()
 {
-	if(0)  //keep for debugging
+	if(false)  //keep for debugging
 	{
 		__COUT_INFO__ << "Hello0!";
 		ConfigurationManagerRW cfgMgrInst("ExampleUser");
@@ -10873,7 +10873,7 @@ void ConfigurationGUISupervisor::RemoteControlWorkLoop(
 
 	std::string buffer;
 	__COUT__ << "UDP Remote Control workloop starting..." << __E__;
-	while(1)
+	while(true)
 	{
 		if(sock.receive(
 		       buffer, 0 /*timeoutSeconds*/, 1 /*timeoutUSeconds*/, false /*verbose*/) ==

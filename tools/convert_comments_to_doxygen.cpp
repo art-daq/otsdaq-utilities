@@ -469,7 +469,7 @@ void recursiveFixPathContent(const std::string& path)
 	while((entry = readdir(pDIR)))
 	{
 		name = std::string(entry->d_name);
-		type = int(entry->d_type);
+		type = static_cast<int>(entry->d_type);
 
 		__COUT__ << "\t" << type << " " << name << std::endl;
 

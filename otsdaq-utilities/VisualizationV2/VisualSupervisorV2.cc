@@ -434,7 +434,7 @@ void VisualSupervisorV2::request(const std::string&               requestType,
 			if(path == "/")
 			{
 				////STDLINE(std::string("--> LIVEDQM_DIR          : ")+LIVEDQM_DIR,"") ;
-				if(theDataManager_ != nullptr && theDataManager_->getLiveDQMHistos() != 0)
+				if(theDataManager_ != nullptr && theDataManager_->getLiveDQMHistos() != nullptr)
 					xmlOut.addTextElementToData("dir",
 					                            LIVEDQM_DIR + ".root");  // add to xml
 
@@ -659,15 +659,15 @@ void VisualSupervisorV2::request(const std::string&               requestType,
 					__SUP_COUTV__(splitTTreePath[spliti]);
 					__SUP_COUT__ << "Parent class = " << (tobject->ClassName()) << __E__;
 					if(std::string(tobject->ClassName()) == "TTree")
-						tobject = (TObject*)((TTree*)tobject)
+						tobject = (TObject*)(static_cast<TTree*>(tobject))
 						              ->GetBranch(splitTTreePath[spliti].c_str());
 					else if(std::string(tobject->ClassName()).find("TBranch") !=
 					        std::string::npos)
-						tobject = (TObject*)((TBranchElement*)tobject)
+						tobject = (TObject*)(static_cast<TBranchElement*>(tobject))
 						              ->FindBranch(splitTTreePath[spliti].c_str());
 					else if(std::string(tobject->ClassName()).find("TDirectory") !=
 					        std::string::npos)
-						tobject = (TObject*)((TDirectoryFile*)tobject)
+						tobject = (TObject*)(static_cast<TDirectoryFile*>(tobject))
 						              ->Get(splitTTreePath[spliti].c_str());
 
 					++spliti;  // search for next non-empty
@@ -689,10 +689,10 @@ void VisualSupervisorV2::request(const std::string&               requestType,
 				TObjArray* objects = nullptr;
 
 				if(std::string(tobject->ClassName()) == "TTree")
-					objects = ((TTree*)tobject)->GetListOfBranches();
+					objects = (static_cast<TTree*>(tobject))->GetListOfBranches();
 				else if(std::string(tobject->ClassName()).find("TBranch") !=
 				        std::string::npos)  //== "TBranchElement")
-					objects = ((TBranchElement*)tobject)->GetListOfBranches();
+					objects = (static_cast<TBranchElement*>(tobject))->GetListOfBranches();
 
 				if(objects != nullptr && !objects->IsEmpty())
 				{
@@ -718,12 +718,12 @@ void VisualSupervisorV2::request(const std::string&               requestType,
 							// decide if leave based on children branches
 							__SUP_COUT__
 							    << "Child '" << name << "' of type '"
-							    << ((TBranchElement*)obj)->GetTypeName() << "' isLeaf="
-							    << ((TBranchElement*)obj)->GetListOfBranches()->IsEmpty()
+							    << (static_cast<TBranchElement*>(obj))->GetTypeName() << "' isLeaf="
+							    << (static_cast<TBranchElement*>(obj))->GetListOfBranches()->IsEmpty()
 							    << __E__;
 
 							xmlOut.addTextElementToData(
-							    (((TBranchElement*)obj)->GetListOfBranches()->IsEmpty())
+							    ((static_cast<TBranchElement*>(obj))->GetListOfBranches()->IsEmpty())
 							        ? "file"
 							        : "dir",
 							    name);
@@ -781,7 +781,7 @@ void VisualSupervisorV2::request(const std::string&               requestType,
 					         << "' type." << __E__;
 
 					h8        = new TH1F();
-					TTree* t3 = ((TBranch*)tobject)->GetTree();
+					TTree* t3 = (static_cast<TBranch*>(tobject))->GetTree();
 					//__COUT__ << "Attempting to plot '" << t3 << "' type." << __E__;
 					//__COUT__ << "JSON=" << TBufferJSON::ConvertToJSON(h8).Data() <<
 					//__E__;
@@ -877,7 +877,7 @@ void VisualSupervisorV2::request(const std::string&               requestType,
 			{
 				TKey* key;
 				TIter next(directory->GetListOfKeys());
-				while((key = (TKey*)next()))
+				while((key = static_cast<TKey*>(next())))
 				{
 					TString s = key->GetName();
 					if(s.Index(re) == kNPOS)
@@ -915,7 +915,7 @@ void VisualSupervisorV2::request(const std::string&               requestType,
 
 		__SUP_COUT__ << "getEvents for run " << Run << __E__;
 
-		if(Run != (int)loadedRunNumber_ || loadedRunNumber_ == (unsigned int)-1)
+		if(Run != static_cast<int>(loadedRunNumber_) || loadedRunNumber_ == static_cast<unsigned int>(-1))
 		{
 			theDataManager_->load("Run1684.root", "Monicelli");
 			loadedRunNumber_ = Run;
@@ -1166,7 +1166,7 @@ void VisualSupervisorV2::request(const std::string&               requestType,
 		//  STDLINE(std::string("Begin: fFoldersPath = ")+fFoldersPath_,ACCyan ) ;
 
 		xmlOut.setRootPath(fRootPath);
-		xmlOut.makeDirectoryBinaryTree(fSystemPath, fRootPath, 0, NULL);
+		xmlOut.makeDirectoryBinaryTree(fSystemPath, fRootPath, 0, nullptr);
 		std::ostringstream* out = new std::ostringstream();
 		xmlOut.outputXmlDocument((std::ostringstream*)out, true);
 	}
@@ -1193,7 +1193,7 @@ void VisualSupervisorV2::request(const std::string&               requestType,
 		RootFileExplorer* theExplorer = new RootFileExplorer(
 		    fSystemPath, fRootPath, fFoldersPath, fHistName, fRFoldersPath, fFileName);
 		xmlOut.setDocument(theExplorer->initialize(false));
-		std::ostringstream* out = NULL;
+		std::ostringstream* out = nullptr;
 		xmlOut.outputXmlDocument((std::ostringstream*)out, true);
 	}
 	else if(
@@ -1236,7 +1236,7 @@ void VisualSupervisorV2::request(const std::string&               requestType,
 		                                                     fFileName,
 		                                                     rootFile);
 		xmlOut.setDocument(theExplorer->initialize(true));
-		std::ostringstream* out = NULL;
+		std::ostringstream* out = nullptr;
 		xmlOut.outputXmlDocument((std::ostringstream*)out, true);
 	}
 	else if(

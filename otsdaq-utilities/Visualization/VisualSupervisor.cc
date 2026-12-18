@@ -793,7 +793,7 @@ void VisualSupervisor::request(const std::string&               requestType,
 				TKey* key;
 				TIter next(tDirectory->GetListOfKeys());
 				xmlOut.addTextElementToData("path", path);
-				while((key = (TKey*)next()))
+				while((key = static_cast<TKey*>(next())))
 				{
 					TString s = key->GetName();
 					TRegexp re("*", kTRUE);
@@ -1367,7 +1367,7 @@ void VisualSupervisor::request(const std::string&               requestType,
 
 		__SUP_COUT__ << "getEvents for run " << Run << __E__;
 
-		if(Run != (int)loadedRunNumber_ || loadedRunNumber_ == (unsigned int)-1)
+		if(Run != static_cast<int>(loadedRunNumber_) || loadedRunNumber_ == static_cast<unsigned int>(-1))
 		{
 			theDataManager_->load("Run1684.root", "Monicelli");
 			loadedRunNumber_ = Run;
@@ -1641,7 +1641,7 @@ void VisualSupervisor::request(const std::string&               requestType,
 		STDLINE(std::string("Begin: fullPath     = ") + fullPath, ACWhite);
 
 		xmlOut.setRootPath(fRootPath);
-		xmlOut.makeDirectoryBinaryTree(fSystemPath, fRootPath, 0, NULL);
+		xmlOut.makeDirectoryBinaryTree(fSystemPath, fRootPath, 0, nullptr);
 		std::ostringstream* out = new std::ostringstream();
 		xmlOut.outputXmlDocument((std::ostringstream*)out, true);
 #endif
@@ -1882,11 +1882,11 @@ void VisualSupervisor::request(const std::string&               requestType,
 				csv.reserve(numSamples * 6);
 				for(unsigned int s = 0; s < numSamples; ++s)
 				{
-					double t = epoch * freqs[ch] + (double)s / numSamples * 2.0 * M_PI;
+					double t = epoch * freqs[ch] + static_cast<double>(s) / numSamples * 2.0 * M_PI;
 					double v = 2048.0 + 2048.0 * amps[ch] * sin(t + phases[ch]);
 					if(s)
 						csv += ',';
-					csv += std::to_string((int)v);
+					csv += std::to_string(static_cast<int>(v));
 				}
 				xmlOut.addTextElementToData("channel_" + std::to_string(ch), csv);
 			}
