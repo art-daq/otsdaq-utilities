@@ -30,7 +30,7 @@ static int makeSocket(const char* ip, int port, struct sockaddr_in& addr)
 		__SS_THROW__;
 	}
 
-	for(p = servinfo; p != NULL; p = p->ai_next)
+	for(p = servinfo; p != nullptr; p = p->ai_next)
 	{
 		if((sockfd = socket(p->ai_family, p->ai_socktype, p->ai_protocol)) == -1)
 		{
@@ -40,7 +40,7 @@ static int makeSocket(const char* ip, int port, struct sockaddr_in& addr)
 		break;
 	}
 
-	if(p == NULL)
+	if(p == nullptr)
 	{
 		__SS__ << "failed to create socket" << __E__;
 		__SS_THROW__;
@@ -75,7 +75,7 @@ static int receive(int          sockfd,
 
 	FD_ZERO(&fileDescriptor);
 	FD_SET(sockfd, &fileDescriptor);
-	select(sockfd + 1, &fileDescriptor, 0, 0, &timeout);
+	select(sockfd + 1, &fileDescriptor, nullptr, nullptr, &timeout);
 
 	if(!FD_ISSET(sockfd, &fileDescriptor))
 		return -1;
@@ -159,7 +159,7 @@ std::string ots_cfg_udp_interface::encodeURIComponent(const std::string& sourceS
 			retStr += c;
 		else
 		{
-			sprintf(encodeStr, "%%%2.2X", (uint8_t)c);
+			sprintf(encodeStr, "%%%2.2X", static_cast<uint8_t>(c));
 			retStr += encodeStr;
 		}
 	return retStr;
@@ -174,7 +174,7 @@ std::string ots_cfg_udp_interface::decodeURIComponent(const std::string& data)
 	{
 		if(data[i] == '%' && i + 2 < data.size())
 		{
-			decodeURIString[j] = (char)std::stoi(data.substr(i + 1, 2), nullptr, 16);
+			decodeURIString[j] = static_cast<char>(std::stoi(data.substr(i + 1, 2), nullptr, 16));
 			i += 2;  // skip to next char
 		}
 		else

@@ -21,13 +21,13 @@ static int makeSocket(const char* ip, int port, struct sockaddr_in& addr)
 		__SS__ << "getaddrinfo: " << gai_strerror(rv) << __E__;
 		__SS_THROW__;
 	}
-	for(p = servinfo; p != NULL; p = p->ai_next)
+	for(p = servinfo; p != nullptr; p = p->ai_next)
 	{
 		if((sockfd = socket(p->ai_family, p->ai_socktype, p->ai_protocol)) == -1)
 			continue;
 		break;
 	}
-	if(p == NULL)
+	if(p == nullptr)
 	{
 		freeaddrinfo(servinfo);
 		__SS__ << "failed to create socket" << __E__;
@@ -55,12 +55,12 @@ static int receive(int sockfd, std::string& buffer, unsigned int timeoutUSeconds
 	timeout.tv_usec = timeoutUSeconds % 1000000;
 	FD_ZERO(&fileDescriptor);
 	FD_SET(sockfd, &fileDescriptor);
-	select(sockfd + 1, &fileDescriptor, 0, 0, &timeout);
+	select(sockfd + 1, &fileDescriptor, nullptr, nullptr, &timeout);
 	if(!FD_ISSET(sockfd, &fileDescriptor))
 		return -1;
 
 	buffer.resize(MAXBUFLEN);
-	int numberOfBytes = recvfrom(sockfd, &buffer[0], MAXBUFLEN, 0, NULL, NULL);
+	int numberOfBytes = recvfrom(sockfd, &buffer[0], MAXBUFLEN, 0, nullptr, nullptr);
 	if(numberOfBytes < 0)
 		return -1;
 	buffer.resize(numberOfBytes);
@@ -261,7 +261,7 @@ std::string ots_drive_udp_interface::decodeURIComponent(const std::string& s)
 	{
 		if(s[i] == '%' && i + 2 < s.size() && isxdigit(s[i + 1]) && isxdigit(s[i + 2]))
 		{
-			out += (char)strtol(s.substr(i + 1, 2).c_str(), nullptr, 16);
+			out += static_cast<char>(strtol(s.substr(i + 1, 2).c_str(), nullptr, 16));
 			i += 2;
 		}
 		else

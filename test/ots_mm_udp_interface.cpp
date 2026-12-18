@@ -48,7 +48,7 @@ int makeSocket(const char* ip, int port, struct sockaddr_in& mm_ai_addr)
 	}
 
 	// loop through all the results and make a socket
-	for(p = servinfo; p != NULL; p = p->ai_next)
+	for(p = servinfo; p != nullptr; p = p->ai_next)
 	{
 		if((sockfd = socket(p->ai_family, p->ai_socktype, p->ai_protocol)) == -1)
 		{
@@ -59,7 +59,7 @@ int makeSocket(const char* ip, int port, struct sockaddr_in& mm_ai_addr)
 		break;
 	}
 
-	if(p == NULL)
+	if(p == nullptr)
 	{
 		__SS__ << "sw: failed to create socket" << __E__;
 		__SS_THROW__;
@@ -75,7 +75,7 @@ int makeSocket(const char* ip, int port, struct sockaddr_in& mm_ai_addr)
 	if(setsockopt(sockfd,
 	              SOL_SOCKET,
 	              SO_RCVBUF,
-	              (char*)&socketReceiveBufferSize,
+	              (char*)&socketReceiveBufferSize,  // NOLINT
 	              sizeof(socketReceiveBufferSize)) < 0)
 		__COUT_ERR__ << "Failed to set socket receive size to 0x" << std::hex
 		             << socketReceiveBufferSize << std::dec << "." << std::endl;
@@ -99,8 +99,8 @@ int                receive(int          sockfd,
                            unsigned int timeoutUSeconds,
                            bool         verbose)
 {
-	unsigned long  fromIPAddress;
-	unsigned short fromPort;
+	unsigned long  fromIPAddress;  // NOLINT(runtime/int)
+	unsigned short fromPort;       // NOLINT(runtime/int)
 
 	// set timeout period for select()
 	timeout_.tv_sec  = timeoutSeconds;
@@ -108,7 +108,7 @@ int                receive(int          sockfd,
 
 	FD_ZERO(&fileDescriptor_);
 	FD_SET(sockfd, &fileDescriptor_);
-	select(sockfd + 1, &fileDescriptor_, 0, 0, &timeout_);
+	select(sockfd + 1, &fileDescriptor_, nullptr, nullptr, &timeout_);
 
 	int numberOfBytes;
 	if(FD_ISSET(sockfd, &fileDescriptor_))
@@ -396,7 +396,7 @@ void getVectorFromString(const std::string&        inputString,
 		//__COUTV__(lastDelimiter);
 	}
 
-	if(1)  // i != j) //last element check (for case when no concluding ' ' or delimiter)
+	if(true)  // i != j) //last element check (for case when no concluding ' ' or delimiter)
 	{
 		//__COUT__ << "Last element found: " <<
 		//		inputString.substr(i,j-i) << std::endl;
@@ -518,7 +518,7 @@ std::string ots_mm_udp_interface::encodeURIComponent(const std::string& sourceSt
 			retStr += c;
 		else
 		{
-			sprintf(encodeStr, "%%%2.2X", (uint8_t)c);
+			sprintf(encodeStr, "%%%2.2X", static_cast<uint8_t>(c));
 			retStr += encodeStr;
 		}
 	return retStr;

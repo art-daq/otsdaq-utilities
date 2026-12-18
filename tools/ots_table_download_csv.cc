@@ -59,7 +59,7 @@ void DownloadTableCSV(int argc, char* argv[])
 	else
 	{
 		std::stringstream ss;
-		ss << tableName << "_v" << tableVersion << "_" << time(0) << ".csv";
+		ss << tableName << "_v" << tableVersion << "_" << time(nullptr) << ".csv";
 		downloadPath = ss.str();
 	}
 	__COUTV__(downloadPath);

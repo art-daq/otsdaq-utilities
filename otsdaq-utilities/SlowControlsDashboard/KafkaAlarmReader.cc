@@ -58,7 +58,7 @@ std::string escapeJSON(const std::string& str)
 				retStr += hex;
 			}
 			else
-				retStr += (char)c;
+				retStr += static_cast<char>(c);
 		}
 	}
 	return retStr;
@@ -128,7 +128,7 @@ void commandDeliveryCallback(rd_kafka_t* /*rk*/,
 {
 	if(!message->err || !message->_private)
 		return;
-	auto failures = (std::pair<size_t, std::string>*)message->_private;
+	auto failures = static_cast<std::pair<size_t, std::string>*>(message->_private);
 	++failures->first;
 	failures->second = rd_kafka_err2str(message->err);
 }  // end commandDeliveryCallback()
@@ -186,7 +186,7 @@ KafkaAlarmReader::~KafkaAlarmReader(void)
 		thread_.join();
 #ifdef OTS_HAVE_RDKAFKA
 	if(producer_)
-		rd_kafka_destroy((rd_kafka_t*)producer_);
+		rd_kafka_destroy(static_cast<rd_kafka_t*>(producer_));
 #endif
 }  // end destructor()
 
@@ -325,8 +325,8 @@ void KafkaAlarmReader::readLoop(void)
 			const int64_t timestamp = rd_kafka_message_timestamp(message, &timestampType);
 			handleMessage(
 			    topic,
-			    std::string((const char*)message->key, message->key_len),
-			    (const char*)message->payload,
+			    std::string(static_cast<const char*>(message->key), message->key_len),
+			    static_cast<const char*>(message->payload),
 			    message->len,
 			    timestampType == RD_KAFKA_TIMESTAMP_NOT_AVAILABLE ? 0 : timestamp / 1000);
 		}
@@ -871,7 +871,7 @@ std::string KafkaAlarmReader::sendAcknowledgeByFilterJSON(
 		}
 	}
 
-	if(targets.size() > expectedCount + std::max((size_t)5, expectedCount / 20))
+	if(targets.size() > expectedCount + std::max(static_cast<size_t>(5), expectedCount / 20))
 	{
 		error = "Nothing was sent: the alarms that match the filter are now " +
 		        std::to_string(targets.size()) + ", and no longer " +
@@ -931,7 +931,7 @@ std::string KafkaAlarmReader::sendCommands(
 
 	if(error == "" && targets.size())
 	{
-		rd_kafka_t* producer = (rd_kafka_t*)producer_;
+		rd_kafka_t* producer = static_cast<rd_kafka_t*>(producer_);
 
 		char hostname[256] = "";
 		gethostname(hostname, sizeof(hostname) - 1);
@@ -1155,7 +1155,7 @@ bool KafkaAlarmReader::getAlarmTextFromHistoryJSON(const std::string& historyJSO
 	const auto& row = rowsIt->at(0);
 	if(!row.is_array() || row.size() < 3 || !row[0].is_number() || !row[2].is_string())
 		return false;
-	textTime = (time_t)row[0].get<double>();
+	textTime = static_cast<time_t>(row[0].get<double>());
 	text     = row[2].get<std::string>();
 	return true;
 #else

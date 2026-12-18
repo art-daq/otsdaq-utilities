@@ -1207,7 +1207,7 @@ try
 
 	__SUP_COUT__ << "User name is " << userInfo.username_ << "." << __E__;
 	__SUP_COUT__ << "User permission level for request '" << requestType << "' is "
-	             << unsigned(userInfo.permissionLevel_) << "." << __E__;
+	             << static_cast<unsigned>(userInfo.permissionLevel_) << "." << __E__;
 
 	// handle request per requestType
 
@@ -1227,7 +1227,7 @@ try
 	if(requestType == "getPermission")
 	{
 		xmlOut.addTextElementToData("Permission",
-		                            std::to_string(unsigned(userInfo.permissionLevel_)));
+		                            std::to_string(static_cast<unsigned>(userInfo.permissionLevel_)));
 		// create macro maker folders for the user (the first time a user authenticates
 		// with macro maker)
 		std::string publicPath = (std::string)MACROS_DB_PATH + "publicMacros/";
@@ -1522,7 +1522,7 @@ try
 		                      ConfigurationManager::LoadGroupType::ALL_TYPES,
 		                      true /*ignoreVersionTracking*/,
 		                      mergeInTables /* mergeInTables */,
-		                      overrideTables /* overrideTables */
+		                      overrideTables  // overrideTables
 		);
 
 		// for each FESupervisor
@@ -2204,20 +2204,20 @@ void MacroMakerSupervisor::loadMacro(const std::string& macroName,
 
 //==============================================================================
 void MacroMakerSupervisor::loadMacroNames(
-    const std::string&                                      username,
+    const std::string&                                        username,
     std::pair<std::vector<std::string> /*public macros*/,
-              std::vector<std::string> /*private macros*/>& returnMacroNames)
+              std::vector<std::string> /**private macros */>& returnMacroNames)
 {
 	DIR*           dir;
 	struct dirent* ent;
 	std::string    fullPath = (std::string)MACROS_DB_PATH + username + "/";
 	if((dir = opendir(fullPath.c_str())) != NULL)
 	{
-		/* print all the files and directories within directory */
+		// print all the files and directories within directory
 		while((ent = readdir(dir)) != NULL)
 		{
-			/* File name validation check */
-			if((unsigned)strlen(ent->d_name) > 4)
+			// File name validation check
+			if(static_cast<unsigned>(strlen(ent->d_name)) > 4)
 			{
 				std::string   line;
 				std::ifstream read(
@@ -2242,11 +2242,11 @@ void MacroMakerSupervisor::loadMacroNames(
 	fullPath = (std::string)MACROS_DB_PATH + "publicMacros/";
 	if((dir = opendir(fullPath.c_str())) != NULL)
 	{
-		/* print all the files and directories within directory */
+		// print all the files and directories within directory
 		while((ent = readdir(dir)) != NULL)
 		{
-			/* File name validation check */
-			if((unsigned)strlen(ent->d_name) > 4)
+			// File name validation check
+			if(static_cast<unsigned>(strlen(ent->d_name)) > 4)
 			{
 				std::string   line;
 				std::ifstream read(
@@ -2282,11 +2282,11 @@ void MacroMakerSupervisor::loadMacros(HttpXmlDocument&   xmldoc,
 	std::string    fullPath  = (std::string)MACROS_DB_PATH + username + "/";
 	if((dir = opendir(fullPath.c_str())) != NULL)
 	{
-		/* print all the files and directories within directory */
+		// print all the files and directories within directory
 		while((ent = readdir(dir)) != NULL)
 		{
-			/* File name validation check */
-			if((unsigned)strlen(ent->d_name) > 4)
+			// File name validation check
+			if(static_cast<unsigned>(strlen(ent->d_name)) > 4)
 			{
 				std::string   line;
 				std::ifstream read(
@@ -2324,11 +2324,11 @@ void MacroMakerSupervisor::loadMacros(HttpXmlDocument&   xmldoc,
 	returnStr = "";
 	if((dir = opendir(fullPath.c_str())) != NULL)
 	{
-		/* print all the files and directories within directory */
+		// print all the files and directories within directory
 		while((ent = readdir(dir)) != NULL)
 		{
-			/* File name validation check */
-			if((unsigned)strlen(ent->d_name) > 4)
+			// File name validation check
+			if(static_cast<unsigned>(strlen(ent->d_name)) > 4)
 			{
 				std::string   line;
 				std::ifstream read(
@@ -2508,7 +2508,7 @@ void MacroMakerSupervisor::loadFEMacroSequences(HttpXmlDocument&   xmldoc,
 	__SUP_COUTV__(fullPath);
 	if((dir = opendir(fullPath.c_str())) != NULL)
 	{
-		/* print all the files and directories within directory */
+		// print all the files and directories within directory
 		while((ent = readdir(dir)) != NULL)
 		{
 			std::string   line;
@@ -2543,7 +2543,7 @@ void MacroMakerSupervisor::loadFEMacroSequences(HttpXmlDocument&   xmldoc,
 
 	if((dir = opendir(fullPath.c_str())) != NULL)
 	{
-		/* print all the files and directories within directory */
+		// print all the files and directories within directory
 		while((ent = readdir(dir)) != NULL)
 		{
 			std::string   line;
@@ -3451,8 +3451,8 @@ void MacroMakerSupervisor::createCode(std::ostream&                   out,
                                       std::set<std::string>*          outArgNames)
 {
 	// int                                 numOfHexBytes;
-	std::set<std::string /*argInName*/> argInHasBeenInitializedSet;
-	bool                                addressIsVariable, dataIsVariable;
+	std::set<std::string /**argInName */> argInHasBeenInitializedSet;
+	bool                                  addressIsVariable, dataIsVariable;
 
 	out << tabOffset << "{";
 
@@ -3545,7 +3545,7 @@ void MacroMakerSupervisor::createCode(std::ostream&                   out,
 				                // respectively
 				out << oneCommand[3] << " /*data*/";
 			else if(oneCommand[1][0] == 'w')  // literal hex data
-				out << "0x" << oneCommand[3] << " /*data*/";
+				out << "0x" << oneCommand[3] << " /**data */";
 			else if(oneCommand[1][0] == 'r')  // just reading to buffer
 				out << "data";
 			out << ");\n";
@@ -4376,7 +4376,7 @@ void MacroMakerSupervisor::runFEMacro(HttpXmlDocument&   xmldoc,
 		saveToHistory = false;
 	};
 
-	std::set<std::string /*feUID*/> feUIDs;
+	std::set<std::string /**feUID */> feUIDs;
 
 	if(feUIDSelected == "")
 		feUIDSelected = "*";  // treat empty as all
@@ -4542,7 +4542,6 @@ void MacroMakerSupervisor::runFEMacro(HttpXmlDocument&   xmldoc,
 			// macros should not pay a multi-second discovery penalty.
 			{
 				std::string notDoneTaskID  = rxParameters.getValue("NotDoneTaskID");
-				int         asyncPollCount = 0;
 				useconds_t  pollSleepUs    = 100 * 1000;  //100ms, doubling to 2s cap
 				if(!notDoneTaskID.empty())
 				{
@@ -4550,8 +4549,6 @@ void MacroMakerSupervisor::runFEMacro(HttpXmlDocument&   xmldoc,
 				}
 				while(notDoneTaskID != "")
 				{
-					++asyncPollCount;
-
 					SOAPParameters pollTxParams;
 					pollTxParams.addParameter("Request", "CheckMacro");
 					pollTxParams.addParameter("TaskID", notDoneTaskID);
@@ -4714,7 +4711,7 @@ void MacroMakerSupervisor::getFEMacroList(HttpXmlDocument&   xmldoc,
 
 	// add macros to response
 	std::pair<std::vector<std::string> /*public macros*/,
-	          std::vector<std::string> /*private macros*/>
+	          std::vector<std::string> /**private macros */>
 	    macroNames;
 	loadMacroNames(username, macroNames);
 

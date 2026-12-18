@@ -278,7 +278,7 @@ void RunDbViewerSupervisor::refreshRunDbViewer(time_t              date,
 		*out << __COUT_HDR_FL__ << "Today: " << date << std::endl;
 
 	if(date == 0)
-		date = time(NULL);
+		date = time(nullptr);
 	unsigned int endTime   = date;
 	unsigned int startTime = endTime - (60 * 60 * 24) * duration;
 	__COUT__ << "Start time " << startTime << " End time " << endTime << __E__;

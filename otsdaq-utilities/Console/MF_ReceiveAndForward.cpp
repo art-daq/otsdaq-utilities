@@ -38,7 +38,9 @@
 #include <unistd.h>
 #include <iostream>
 #include <map>
+#include <string>
 
+// NOLINTBEGIN(build/define_used)
 #define MAXBUFLEN 5000
 
 #define __MF_SUBJECT__ "mfReceiveAndForward"
@@ -68,6 +70,7 @@
 #define Q(X) #X
 #define QUOTE(X) Q(X)
 #define __COUTV__(X) __COUT__ << QUOTE(X) << " = " << X << __E__
+// NOLINTEND(build/define_used)
 
 /// get sockaddr, IPv4 or IPv6:
 void* get_in_addr(struct sockaddr* sa)
@@ -99,7 +102,7 @@ int makeSocket(const char* ip, int port, struct addrinfo*& p)
 	}
 
 	// loop through all the results and make a socket
-	for(p = servinfo; p != NULL; p = p->ai_next)
+	for(p = servinfo; p != nullptr; p = p->ai_next)
 	{
 		if((sockfd = socket(p->ai_family, p->ai_socktype, p->ai_protocol)) == -1)
 		{
@@ -110,7 +113,7 @@ int makeSocket(const char* ip, int port, struct addrinfo*& p)
 		break;
 	}
 
-	if(p == NULL)
+	if(p == nullptr)
 	{
 		fprintf(stderr, "sw: failed to create socket\n");
 		return 2;
@@ -183,14 +186,14 @@ int main(int argc, char** argv)
 	hints.ai_socktype = SOCK_DGRAM;
 	hints.ai_flags    = AI_PASSIVE;  // use my IP
 
-	if((rv = getaddrinfo(NULL, myPort_.c_str(), &hints, &servinfo)) != 0)
+	if((rv = getaddrinfo(nullptr, myPort_.c_str(), &hints, &servinfo)) != 0)
 	{
 		fprintf(stderr, "getaddrinfo: %s\n", gai_strerror(rv));
 		return 1;
 	}
 
 	// loop through all the results and bind to the first we can
-	for(p = servinfo; p != NULL; p = p->ai_next)
+	for(p = servinfo; p != nullptr; p = p->ai_next)
 	{
 		if((sockfd = socket(p->ai_family, p->ai_socktype, p->ai_protocol)) == -1)
 		{
@@ -210,7 +213,7 @@ int main(int argc, char** argv)
 		break;
 	}
 
-	if(p == NULL)
+	if(p == nullptr)
 	{
 		__COUT__ << "listener: failed to bind socket...\n\n" << __E__;
 		fprintf(stderr, "listener: failed to bind socket\n");
@@ -288,10 +291,10 @@ int main(int argc, char** argv)
 	// this should ip/port of Console xdaq app Receiver port
 	sendSockfd = makeSocket(myFwdIP_.c_str(), myFwdPort, p);
 
-	while(1)
+	while(true)
 	{
 		readfds = masterfds;  // copy to reset timeout select
-		select(sockfd + 1, &readfds, NULL, NULL, &tv);
+		select(sockfd + 1, &readfds, nullptr, nullptr, &tv);
 
 		if(FD_ISSET(sockfd, &readfds))
 		{
@@ -350,7 +353,7 @@ int main(int argc, char** argv)
 			// CDT|3|correlator2.fnal.gov|131.225.52.45|Info|_TCPConnect|xdaq.exe|7370|Booted|DAQ|TCPConnect.cc|241|Resolving
 			// ip correlator2.fnal.gov
 
-			if(1)
+			if(true)
 			{
 				// get sequence ID
 				mf_labeli  = 0;
@@ -388,7 +391,7 @@ int main(int argc, char** argv)
 				   sourceLastSequenceID.find(processId) !=
 				       sourceLastSequenceID.end() &&  // ensure not first packet received
 				   ((newSequenceId == 0 && sourceLastSequenceID[processId] !=
-				                               (unsigned int)-1) ||  // wrap around case
+				                               static_cast<unsigned int>(-1)) ||  // wrap around case
 				    newSequenceId !=
 				        sourceLastSequenceID[processId] + 1))  // normal sequence case
 				{
@@ -414,7 +417,7 @@ int main(int argc, char** argv)
 				buff[buffi + mf_labeli] = saveChar2;
 			}
 
-			if(1 || packCount > 10000)
+			if(true || packCount > 10000)
 			{
 				for(mf_p = 0, mf_i = 0; mf_i < recvBytes && mf_p < MF_POS_OF_TYPE; ++mf_i)
 					if(buff[buffi + mf_i] == '|')

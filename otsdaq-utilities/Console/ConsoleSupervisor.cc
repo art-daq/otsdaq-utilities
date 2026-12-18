@@ -1,10 +1,11 @@
 #include "otsdaq-utilities/Console/ConsoleSupervisor.h"
-#include <xdaq/NamespaceURI.h>
 #include "otsdaq/CgiDataUtilities/CgiDataUtilities.h"
 #include "otsdaq/Macros/CoutMacros.h"
 #include "otsdaq/MessageFacility/MessageFacility.h"
 #include "otsdaq/NetworkUtilities/ReceiverSocket.h"
 #include "otsdaq/XmlUtilities/HttpXmlDocument.h"
+
+#include <xdaq/NamespaceURI.h>
 
 #include <dirent.h>    //for DIR
 #include <sys/stat.h>  //for mkdir
@@ -61,7 +62,7 @@ const std::set<std::string> ConsoleSupervisor::CUSTOM_TRIGGER_ACTIONS({"Count On
 const std::string ConsoleSupervisor::ConsoleMessageStruct::LABEL_TRACE      = "TRACE";
 const std::string ConsoleSupervisor::ConsoleMessageStruct::LABEL_TRACE_PLUS = "TRACE+";
 const std::map<ConsoleSupervisor::ConsoleMessageStruct::FieldType,
-               std::string /* fieldNames */>
+               std::string /** fieldNames  */>
     ConsoleSupervisor::ConsoleMessageStruct::fieldNames({
         {FieldType::TIMESTAMP, "Timestamp"},
         {FieldType::SEQID, "SequenceID"},
@@ -371,7 +372,7 @@ try
 					         sourceLastSequenceID
 					             .end() &&  // ensure not first packet received
 					     ((newSequenceId == 0 && sourceLastSequenceID[newSourceId] !=
-					                                 (uint32_t)-1) ||  // wrap around case
+					                                 static_cast<uint32_t>(-1)) ||  // wrap around case
 					      newSequenceId != sourceLastSequenceID[newSourceId] +
 					                           1))  // normal sequence case
 					)
@@ -688,7 +689,7 @@ void ConsoleSupervisor::doTriggeredAction(const CustomTriggeredAction_t& trigger
 ///Never allow priority 0 to change, forced to be missed packets
 void ConsoleSupervisor::addCustomTriggeredAction(const std::string& triggerNeedle,
                                                  const std::string& triggerAction,
-                                                 uint32_t           priority, /* = -1 */
+                                                 uint32_t           priority,  // = -1
                                                  uint32_t           triggerOnCount,
                                                  bool               doLoop,
                                                  bool               isArmed)
@@ -1039,8 +1040,8 @@ void ConsoleSupervisor::saveCustomCountList()
 	for(auto& customCount : priorityCustomTriggerList_)
 	{
 		fprintf(fp,
-		        (StringMacros::vectorToString(customCount.needleSubstrings, {'*'}) + "\n")
-		            .c_str());
+		        "%s\n",
+		        StringMacros::vectorToString(customCount.needleSubstrings, {'*'}).c_str());
 		fprintf(fp, "%s\n", customCount.action.c_str());
 		fprintf(fp, "%d\n", priority);
 		fprintf(fp, "%zu\n", customCount.triggerOnCount);
@@ -1516,7 +1517,7 @@ void ConsoleSupervisor::request(const std::string&               requestType,
 
 		__SUP_COUTV__(hostList);
 
-		std::vector<std::string /*host*/> hosts;
+		std::vector<std::string /**host */> hosts;
 
 		auto& allTraceApps = allSupervisorInfo_.getAllTraceControllerSupervisorInfo();
 
@@ -1612,7 +1613,7 @@ void ConsoleSupervisor::request(const std::string&               requestType,
 
 		__SUP_COUTV__(hostList);
 
-		std::vector<std::string /*host*/> hosts;
+		std::vector<std::string /**host */> hosts;
 
 		auto& allTraceApps = allSupervisorInfo_.getAllTraceControllerSupervisorInfo();
 
@@ -1710,7 +1711,7 @@ void ConsoleSupervisor::request(const std::string&               requestType,
 		__SUP_COUTV__(hostList);
 		__SUP_COUTV__(enable);
 
-		std::vector<std::string /*host*/> hosts;
+		std::vector<std::string /**host */> hosts;
 
 		auto& allTraceApps = allSupervisorInfo_.getAllTraceControllerSupervisorInfo();
 
@@ -1811,7 +1812,7 @@ void ConsoleSupervisor::request(const std::string&               requestType,
 		__SUP_COUTV__(filterFor);
 		__SUP_COUTV__(filterOut);
 
-		std::vector<std::string /*host*/> hosts;
+		std::vector<std::string /**host */> hosts;
 
 		auto& allTraceApps = allSupervisorInfo_.getAllTraceControllerSupervisorInfo();
 
@@ -2162,7 +2163,7 @@ void ConsoleSupervisor::insertMessageRefresh(HttpXmlDocument* xmlOut,
 		return;
 
 	// validate lastUpdateCount
-	if(lastUpdateCount > messages_.back().getCount() && lastUpdateCount != (size_t)-1)
+	if(lastUpdateCount > messages_.back().getCount() && lastUpdateCount != static_cast<size_t>(-1))
 	{
 		__SS__ << "Invalid lastUpdateCount: " << lastUpdateCount
 		       << " messagesArray size = " << messages_.back().getCount() << __E__;
@@ -2182,7 +2183,7 @@ void ConsoleSupervisor::insertMessageRefresh(HttpXmlDocument* xmlOut,
 	std::string requestOutOfSyncMsg;
 
 	size_t refreshReadPointer = 0;
-	if(lastUpdateCount != (size_t)-1)
+	if(lastUpdateCount != static_cast<size_t>(-1))
 	{
 		while(refreshReadPointer < messages_.size() &&
 		      messages_[refreshReadPointer].getCount() <= lastUpdateCount)

@@ -513,7 +513,7 @@ try
 	__COUTV__(numberOfOutputs);
 
 	std::vector<std::string> inputs;
-	if(argc != int(5 + numberOfInputs))
+	if(argc != static_cast<int>(5 + numberOfInputs))
 	{
 		__COUT_WARN__
 		    << "Incorrect number of inputs provided for Front-end Macro Command name '"
