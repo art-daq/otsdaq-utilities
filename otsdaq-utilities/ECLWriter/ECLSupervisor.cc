@@ -170,6 +170,12 @@ void ECLSupervisor::setSupervisorPropertyDefaults()
 	        "| SetActiveCategory=-1" +
 	        " | AdminRemoveRestoreEntry=-1");
 
+	// requests that a read-only user account may send (reads that change nothing)
+	//	(viewing the logbook; posting and category changes are not in the list)
+	CorePropertySupervisorBase::setSupervisorProperty(
+	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.ReadOnlyAllowedRequestTypes,
+	    "get* | RefreshLogbook | GetCategoryList");
+
 	CorePropertySupervisorBase::setSupervisorProperty(
 	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.AllowNoLoginRequestTypes,
 	    "RefreshLogbook | GetCategoryList");

@@ -1070,6 +1070,13 @@ void ConsoleSupervisor::forceSupervisorPropertyValues()
 	CorePropertySupervisorBase::setSupervisorProperty(
 	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.AutomatedRequestTypes,
 	    "GetConsoleMsgs");
+
+	// requests that a read-only user account may send (reads that change nothing)
+	//	(viewing messages and settings)
+	CorePropertySupervisorBase::addSupervisorProperty(
+	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.ReadOnlyAllowedRequestTypes,
+	    "GetConsoleMsgs | PrependHistoricMessages | LoadUserPreferences | GetTraceLevels"
+	    " | GetTriggerStatus | GetCustomCountsAndActions");
 }  // end forceSupervisorPropertyValues()
 
 //==============================================================================

@@ -96,6 +96,12 @@ void ChatSupervisor::forceSupervisorPropertyValues()
 	CorePropertySupervisorBase::setSupervisorProperty(
 	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.AutomatedRequestTypes,
 	    "RefreshChat");
+
+	// requests that a read-only user account may send (reads that change nothing)
+	//	(viewing the chat; sending and paging are not in the list)
+	CorePropertySupervisorBase::addSupervisorProperty(
+	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.ReadOnlyAllowedRequestTypes,
+	    "RefreshChat | RefreshUsers");
 }  /// end forceSupervisorPropertyValues()
 
 //==============================================================================

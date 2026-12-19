@@ -325,6 +325,13 @@ void SlowControlsDashboardSupervisor::setSupervisorPropertyDefaults()
 	CorePropertySupervisorBase::setSupervisorProperty(
 	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.CheckUserLockRequestTypes, "*");
 
+	// requests that a read-only user account may send (reads that change nothing)
+	//	(same requests as allowed when the whole supervisor is ReadOnly, plus loadPage)
+	CorePropertySupervisorBase::setSupervisorProperty(
+	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.ReadOnlyAllowedRequestTypes,
+	    "get* | loadPage | loadPhoebusPage | generateUID | userActivityHeartbeat | poll | uid"
+	    " | isUserAdmin");
+
 }  // end setSupervisorPropertyDefaults()
 
 //==============================================================================
