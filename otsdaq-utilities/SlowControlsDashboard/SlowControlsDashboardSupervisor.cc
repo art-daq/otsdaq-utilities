@@ -329,7 +329,8 @@ void SlowControlsDashboardSupervisor::setSupervisorPropertyDefaults()
 	//	(same requests as allowed when the whole supervisor is ReadOnly, plus loadPage)
 	CorePropertySupervisorBase::setSupervisorProperty(
 	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.ReadOnlyAllowedRequestTypes,
-	    "get* | loadPage | loadPhoebusPage | generateUID | userActivityHeartbeat | poll | uid"
+	    "get* | loadPage | loadPhoebusPage | generateUID | userActivityHeartbeat | poll "
+	    "| uid"
 	    " | isUserAdmin");
 
 }  // end setSupervisorPropertyDefaults()

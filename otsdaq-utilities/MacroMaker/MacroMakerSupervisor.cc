@@ -199,7 +199,8 @@ void MacroMakerSupervisor::forceSupervisorPropertyValues()
 	//	(lists and saved items only; readData is a hardware access, so it is not in the list)
 	CorePropertySupervisorBase::addSupervisorProperty(
 	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.ReadOnlyAllowedRequestTypes,
-	    "getPermission | FElist | getFEMacroList | getFEMacroSequence | loadMacros | loadHistory"
+	    "getPermission | FElist | getFEMacroList | getFEMacroSequence | loadMacros | "
+	    "loadHistory"
 	    " | loadFEHistory | loadFEMacroSequences | loadFEMacroTestPreferences");
 }  // end forceSupervisorPropertyValues()
 
