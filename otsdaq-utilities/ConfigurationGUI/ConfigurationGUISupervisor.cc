@@ -234,6 +234,12 @@ void ConfigurationGUISupervisor::setSupervisorPropertyDefaults(void)
 	//Allow get* AutomatedRequestTypes to enable read-only access to the Configuration Tree:
 	CorePropertySupervisorBase::setSupervisorProperty(
 	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.AutomatedRequestTypes, "get*");
+
+	// requests that a read-only user account may send (reads that change nothing)
+	//	(viewing, comparing and searching tables and groups)
+	CorePropertySupervisorBase::setSupervisorProperty(
+	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.ReadOnlyAllowedRequestTypes,
+	    "get* | diff* | findGroupsWithTable | SearchField*");
 }  // end setSupervisorPropertyDefaults()
 
 //==============================================================================

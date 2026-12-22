@@ -84,6 +84,12 @@ void RunDbViewerSupervisor::setSupervisorPropertyDefaults()
 	        "*=1 | CreateCategory=-1 | RemoveCategory=-1 | GetCategoryListAdmin=-1 "
 	        "| SetActiveCategory=-1" +
 	        " | AdminRemoveRestoreEntry=-1");
+
+	// requests that a read-only user account may send (reads that change nothing)
+	//	(viewing run records)
+	CorePropertySupervisorBase::setSupervisorProperty(
+	    CorePropertySupervisorBase::SUPERVISOR_PROPERTIES.ReadOnlyAllowedRequestTypes,
+	    "get* | RefreshRunDbViewer | GetRunTypeList | RunConditionJson");
 }  //end setSupervisorPropertyDefaults()
 
 //==============================================================================
