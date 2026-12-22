@@ -103,8 +103,9 @@ OtsKafkaReader::OtsKafkaReader(void)
 #ifndef OTS_HAVE_RDKAFKA
 	disabledReason_ = "librdkafka was not found at compile time.";
 #else
-	disabledReason_ = "No Kafka brokers are configured. To configure them, add the "
-	                  "KafkaPublisherTable with an enabled record to the Context group.";
+	disabledReason_ =
+	    "No Kafka brokers are configured. To configure them, add the "
+	    "KafkaPublisherTable with an enabled record to the Context group.";
 #endif
 }  // end constructor()
 
@@ -317,10 +318,11 @@ void OtsKafkaReader::handleMessage(const std::string& topic,
 	{
 		const size_t   maxTextSize = 2000;
 		nlohmann::json invalid;
-		invalid["type"]    = "invalid";
-		invalid["message"] = (payload && payloadSize)
-		                         ? std::string(payload, std::min(payloadSize, maxTextSize))
-		                         : std::string();
+		invalid["type"] = "invalid";
+		invalid["message"] =
+		    (payload && payloadSize)
+		        ? std::string(payload, std::min(payloadSize, maxTextSize))
+		        : std::string();
 		invalid["invalidReason"] =
 		    (!payload || !payloadSize)
 		        ? "The record is empty."
